@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Check, Copy, Loader2, MoreVertical, ShieldCheck, Ticket, Trash2, UserX, UserCheck, Users } from 'lucide-react';
+import { Check, Copy, KeyRound, Loader2, MoreVertical, Share2, ShieldCheck, Ticket, Trash2, UserX, UserCheck, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -19,6 +19,7 @@ import { Container } from '@/components/container';
 import { EmptyState } from '@/components/empty-state';
 import { NativeSelect } from '@/components/native-select';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { Sheet, SheetContent } from '@/components/sheet';
 import { useMe } from '@/lib/auth';
 import {
   useAdminInvites,
@@ -26,6 +27,7 @@ import {
   useCreateInvite,
   useDeleteInvite,
   useDeleteUser,
+  useResetPassword,
   useUpdateUser,
 } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -97,7 +99,7 @@ function Invites() {
           onChange={(e) => setNote(e.target.value)}
           placeholder="Who is it for? (optional)"
           aria-label="Invite note"
-          className="h-11 flex-1 text-base md:text-sm"
+          className="h-11 text-base sm:flex-1 md:text-sm"
         />
         <div className="flex gap-2">
           <div className="w-32">
@@ -165,7 +167,10 @@ function UsersList({ meId }) {
   const { data: users, isLoading } = useAdminUsers();
   const update = useUpdateUser();
   const remove = useDeleteUser();
+  const reset = useResetPassword();
   const [deleting, setDeleting] = useState(null);
+  const [resetting, setResetting] = useState(null); // user to confirm a reset for
+  const [tempPassword, setTempPassword] = useState(null); // { name, password } after a reset
 
   const act = (body, msg) =>
     update.mutate(body, { onSuccess: () => toast.success(msg), onError: (e) => toast.error(e.message) });
@@ -229,6 +234,9 @@ function UsersList({ meId }) {
                       >
                         <ShieldCheck /> {u.role === 'admin' ? 'Remove admin' : 'Make admin'}
                       </DropdownMenuItem>
+                      <DropdownMenuItem className="h-10" onClick={() => setResetting(u)}>
+                        <KeyRound /> Reset password
+                      </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem className="h-10" variant="destructive" onClick={() => setDeleting(u)}>
                         <Trash2 /> Delete account
@@ -258,7 +266,66 @@ function UsersList({ meId }) {
           })
         }
       />
+      <ConfirmDialog
+        open={!!resetting}
+        onOpenChange={(o) => !o && setResetting(null)}
+        title={`Reset ${resetting?.name}'s password?`}
+        description="They'll be signed out on every device. You'll get a temporary password to send them, which they can change in Settings."
+        confirmLabel="Reset password"
+        destructive={false}
+        pending={reset.isPending}
+        onConfirm={() =>
+          reset.mutate(resetting.id, {
+            onSuccess: (password) => {
+              setTempPassword({ name: resetting.name, email: resetting.email, password });
+              setResetting(null);
+            },
+            onError: (e) => toast.error(e.message),
+          })
+        }
+      />
+      <Sheet open={!!tempPassword} onOpenChange={(o) => !o && setTempPassword(null)}>
+        <SheetContent
+          title="Temporary password"
+          description={`Send this to ${tempPassword?.name}. It's shown only once.`}
+          size="sm"
+          footer={
+            <Button className="h-11 w-full" onClick={() => setTempPassword(null)}>
+              Done
+            </Button>
+          }
+        >
+          {tempPassword && (
+            <div className="space-y-3">
+              <p className="rounded-lg bg-muted px-3 py-3 text-center font-mono text-xl font-semibold tracking-wider select-all">
+                {tempPassword.password}
+              </p>
+              <div className="flex gap-2">
+                <CopyButton text={tempPassword.password} label="Copy" />
+                <ShareButton
+                  title="Planner sign-in"
+                  text={`Your Planner password was reset. Sign in as ${tempPassword.email} with ${tempPassword.password} and change it in Settings.`}
+                />
+              </div>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
     </section>
+  );
+}
+
+/** System share sheet (WhatsApp, Messages…) where supported; hidden otherwise. */
+function ShareButton({ title, text }) {
+  if (typeof navigator === 'undefined' || !navigator.share) return null;
+  return (
+    <Button
+      variant="outline"
+      className="h-10 px-3"
+      onClick={() => navigator.share({ title, text }).catch(() => {})}
+    >
+      <Share2 className="size-4" aria-hidden /> Share
+    </Button>
   );
 }
 

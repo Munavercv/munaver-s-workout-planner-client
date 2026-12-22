@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { ArrowLeft, ClipboardCopy, Eraser, Loader2, MoreVertical, Plus, Power, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Container } from '@/components/container';
+import { Sheet, SheetContent } from '@/components/sheet';
 import { EmptyState } from '@/components/empty-state';
 import { SessionTypeBadge } from '@/components/session-type-badge';
 import { useMe } from '@/lib/auth';
@@ -55,6 +57,25 @@ function toDraft(plan) {
   return { name: plan.name, description: plan.description || '', isTemplate: !!plan.isTemplate, days };
 }
 
+// Unsaved edits are kept on this device, so leaving the page any way (back gesture,
+// closed tab, crash) never loses them. Tied to the plan version they were based on.
+const draftKey = (id) => `planner:plan-draft:${id}`;
+function readStoredDraft(id) {
+  try {
+    return JSON.parse(localStorage.getItem(draftKey(id)));
+  } catch {
+    return null;
+  }
+}
+function writeStoredDraft(id, value) {
+  try {
+    if (value) localStorage.setItem(draftKey(id), JSON.stringify(value));
+    else localStorage.removeItem(draftKey(id));
+  } catch {
+    // storage full or blocked: the leave prompt still protects in-app navigation
+  }
+}
+
 /** Deep copy of sessions with fresh ids (copy day / duplicate session). */
 const cloneSession = (s) => ({ ...s, _id: newId(), items: s.items.map((i) => ({ ...i, _id: newId() })) });
 
@@ -66,32 +87,67 @@ export function PlanEditor({ id }) {
   const save = useSavePlan(id);
   const activate = useActivatePlan();
 
+  const router = useRouter();
   const [draft, setDraft] = useState(null);
   const [baseline, setBaseline] = useState('');
+  const [version, setVersion] = useState(null); // updatedAt of the plan the draft is based on
   const [weekday, setWeekday] = useState(todayWeekday);
   const [copyOpen, setCopyOpen] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
+  const [leaveTo, setLeaveTo] = useState(null); // href the user tried to open with unsaved changes
 
-  // Initialise once per loaded plan version.
+  // Initialise once per loaded plan, restoring unsaved edits kept on this device.
   useEffect(() => {
     if (plan && (!draft || plan.id !== id)) {
       const d = toDraft(plan);
-      setDraft(d);
-      setBaseline(JSON.stringify(d));
+      const base = JSON.stringify(d);
+      const stored = readStoredDraft(id);
+      if (stored?.version === plan.updatedAt && JSON.stringify(stored.draft) !== base) {
+        setDraft(stored.draft);
+        toast('Restored your unsaved changes', {
+          action: { label: 'Discard', onClick: () => setDraft(JSON.parse(base)) },
+        });
+      } else {
+        if (stored) writeStoredDraft(id, null); // based on an older version of the plan
+        setDraft(d);
+      }
+      setBaseline(base);
+      setVersion(plan.updatedAt);
     }
   }, [plan]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dirty = useMemo(() => draft && JSON.stringify(draft) !== baseline, [draft, baseline]);
 
-  // Warn before closing the tab with unsaved changes.
+  // Keep unsaved edits on this device until they're saved or discarded.
+  useEffect(() => {
+    if (!draft || !version) return;
+    writeStoredDraft(id, dirty ? { version, draft } : null);
+  }, [draft, dirty, version, id]);
+
+  // Warn before closing the tab, and ask before following an in-app link.
   useEffect(() => {
     if (!dirty) return;
-    const handler = (e) => {
+    const onBeforeUnload = (e) => {
       e.preventDefault();
       e.returnValue = '';
     };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
+    const onClick = (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target.closest?.('a[href]');
+      if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+      const url = new URL(a.href, window.location.href);
+      if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
+      // Capture phase on document runs before Next's <Link> handler, so this stops the navigation.
+      e.preventDefault();
+      e.stopPropagation();
+      setLeaveTo(url.pathname + url.search);
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    document.addEventListener('click', onClick, true);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      document.removeEventListener('click', onClick, true);
+    };
   }, [dirty]);
 
   if (isLoading || (!draft && !error)) {
@@ -109,7 +165,7 @@ export function PlanEditor({ id }) {
         <EmptyState
           title={error.status === 404 ? 'Plan not found' : 'Could not load plan'}
           description={error.message}
-          action={<Button className="h-11 w-full" render={<Link href="/plans" />}>Back to plans</Button>}
+          action={<Button className="h-11 w-full" nativeButton={false} render={<Link href="/plans" />}>Back to plans</Button>}
         />
       </Container>
     );
@@ -145,7 +201,8 @@ export function PlanEditor({ id }) {
     toast.success(`Copied to ${targets.length} day${targets.length > 1 ? 's' : ''}. Remember to save.`);
   };
 
-  const onSave = () => {
+  /** Save; `then` runs after a successful save (e.g. continue to the page the user picked). */
+  const onSave = (then) => {
     if (!draft.name.trim()) {
       setShowDetails(true);
       return toast.error('Plan name is required');
@@ -169,14 +226,17 @@ export function PlanEditor({ id }) {
         const d = toDraft(saved);
         setDraft(d);
         setBaseline(JSON.stringify(d));
+        setVersion(saved.updatedAt);
+        writeStoredDraft(id, null);
         toast.success('Plan saved');
+        if (typeof then === 'function') then();
       },
       onError: (e) => toast.error(e.details?.[0] ? `${e.message}: ${e.details[0].message}` : e.message),
     });
   };
 
   const saveButton = (
-    <Button onClick={onSave} disabled={!dirty || save.isPending} className="h-11 px-5">
+    <Button onClick={() => onSave()} disabled={!dirty || save.isPending} className="h-11 px-5">
       {save.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Save aria-hidden />}
       Save
     </Button>
@@ -190,7 +250,7 @@ export function PlanEditor({ id }) {
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
         <Container size="wide" className="flex h-14 items-center gap-2 md:h-16">
-          <Button variant="ghost" size="icon" className="-ml-2 size-10" aria-label="Back to plans" render={<Link href="/plans" />}>
+          <Button variant="ghost" size="icon" className="-ml-2 size-10" aria-label="Back to plans" nativeButton={false} render={<Link href="/plans" />}>
             <ArrowLeft className="size-5" />
           </Button>
           <button type="button" onClick={() => setShowDetails((v) => !v)} className="min-w-0 flex-1 text-left">
@@ -358,6 +418,47 @@ export function PlanEditor({ id }) {
       )}
 
       <CopyDaySheet open={copyOpen} onOpenChange={setCopyOpen} fromWeekday={weekday} days={draft.days} onCopy={copyDay} />
+
+      {/* Leaving with unsaved changes */}
+      <Sheet open={!!leaveTo} onOpenChange={(o) => !o && setLeaveTo(null)}>
+        <SheetContent
+          title="Save your changes?"
+          description="You have unsaved changes to this plan."
+          size="sm"
+          footer={
+            <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
+              <Button variant="outline" className="h-11 md:px-4" onClick={() => setLeaveTo(null)}>
+                Keep editing
+              </Button>
+              <Button
+                variant="destructive"
+                className="h-11 md:px-4"
+                onClick={() => {
+                  const href = leaveTo;
+                  writeStoredDraft(id, null);
+                  setDraft(JSON.parse(baseline)); // clean, so the guard lets this navigation through
+                  setLeaveTo(null);
+                  router.push(href);
+                }}
+              >
+                Discard
+              </Button>
+              <Button
+                className="h-11 md:px-4"
+                disabled={save.isPending}
+                onClick={() => {
+                  const href = leaveTo;
+                  setLeaveTo(null);
+                  onSave(() => router.push(href));
+                }}
+              >
+                {save.isPending && <Loader2 className="animate-spin" aria-hidden />}
+                Save and leave
+              </Button>
+            </div>
+          }
+        />
+      </Sheet>
     </>
   );
 }

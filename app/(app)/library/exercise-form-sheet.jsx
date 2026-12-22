@@ -75,11 +75,20 @@ export function ExerciseFormSheet({ open, onOpenChange, exercise, onSaved }) {
     setProgress(null);
   }, [open, exercise]);
 
-  const addLink = () => {
+  /** The link typed in the box as a media entry, or null (sets the error) if it isn't valid. */
+  const pendingLink = () => {
     const url = link.trim();
-    if (!/^https?:\/\/.+/i.test(url)) return setLinkError('Paste a full link starting with https://');
-    const kind = parseYouTubeId(url) ? 'youtube' : 'link';
-    setForm((f) => ({ ...f, media: [...f.media, { kind, url, publicId: null, title: '' }] }));
+    if (!/^https?:\/\/.+/i.test(url)) {
+      setLinkError('Paste a full link starting with https://');
+      return null;
+    }
+    return { kind: parseYouTubeId(url) ? 'youtube' : 'link', url, publicId: null, title: '' };
+  };
+
+  const addLink = () => {
+    const media = pendingLink();
+    if (!media) return;
+    setForm((f) => ({ ...f, media: [...f.media, media] }));
     setLink('');
     setLinkError('');
   };
@@ -104,11 +113,18 @@ export function ExerciseFormSheet({ open, onOpenChange, exercise, onSaved }) {
 
   const save = () => {
     if (!form.name.trim()) return setNameError('Name is required');
+    // A link pasted but not yet added with "Add" is saved too, rather than silently dropped.
+    let media = form.media;
+    if (link.trim() && media.length < 5) {
+      const pending = pendingLink();
+      if (!pending) return;
+      media = [...media, pending];
+    }
     const body = {
       name: form.name.trim(),
       cues: form.cues.trim(),
       description: form.description.trim(),
-      media: form.media,
+      media,
       ...(me?.role === 'admin' ? { shared: form.shared } : {}),
     };
     const opts = {

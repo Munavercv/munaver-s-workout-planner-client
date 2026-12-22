@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-// Must match AUTH_COOKIE in the API (server/src/utils/authToken.js).
+// Must match AUTH_COOKIE in server/utils/authToken.js.
 const AUTH_COOKIE = 'planner_token';
 const PUBLIC_PATHS = ['/login', '/register'];
 
@@ -25,7 +25,7 @@ export function middleware(req) {
 }
 
 export const config = {
-  // Skip API proxy, Next internals, icons/manifest and static files.
+  // Skip the API (it does its own auth), Next internals, icons/manifest and static files.
   matcher: [
     '/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|icon|apple-icon|pwa-icon|.*\\..*).*)',
   ],

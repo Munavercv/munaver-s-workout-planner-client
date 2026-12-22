@@ -2,11 +2,17 @@
   "name": "client",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run",
+    "seed": "node --env-file-if-exists=.env scripts/seed.js"
+  },
+  "engines": {
+    "node": ">=22.9"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -15,11 +21,15 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@hookform/resolvers": "^7.0.16",
     "@tanstack/react-query": "^5.108.7",
+    "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
+    "cloudinary": "^2.12.0",
     "cn": "^0.5.2",
     "date-fns": "^4.4.0",
     "date-fns-tz": "^3.2.0",
+    "jsonwebtoken": "^9.0.3",
     "lucide-react": "^1.91.0",
+    "mongoose": "^9.13.6",
     "next": "15.5.29",
     "next-themes": "^0.4.6",
     "react": "19.1.0",
@@ -35,6 +45,7 @@
     "@tailwindcss/postcss": "^4",
     "eslint": "^9",
     "eslint-config-next": "15.5.29",
-    "tailwindcss": "^4"
+    "tailwindcss": "^4",
+    "vitest": "^5.1.2"
   }
 }

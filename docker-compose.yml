@@ -1,0 +1,38 @@
+# Local development database. Not used in production (use MongoDB Atlas there).
+#   Start:  docker compose up -d
+#   Stop:   docker compose down          (data is kept in the volume)
+#   Reset:  docker compose down -v       (deletes all local data)
+#   GUI:    docker compose --profile ui up -d   -> http://localhost:8081
+
+services:
+  mongo:
+    image: mongo:8
+    container_name: planner-mongo
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017" # only reachable from this machine
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Optional web GUI for browsing data. Only starts with `--profile ui`.
+  mongo-express:
+    image: mongo-express:latest
+    container_name: planner-mongo-express
+    profiles: ["ui"]
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://mongo:27017/
+      ME_CONFIG_BASICAUTH: "false"
+
+volumes:
+  mongo-data:
