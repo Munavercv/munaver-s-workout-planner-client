@@ -6,48 +6,12 @@ import { CSS } from '@dnd-kit/utilities';
 import { Check, ChevronDown, GripVertical, Pencil, PlayCircle, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { NumInput } from '@/components/num-input';
 import { itemSummary } from '@/lib/format';
+import { primaryFields } from '@/lib/metrics';
 import { cn } from '@/lib/utils';
 
-const CARDIO = ['running', 'cycling', 'swimming', 'walking', 'hiking'];
-
-/** Which metric fields show in the main row, by session type. The rest live under "More". */
-export function primaryFields(sessionType) {
-  return CARDIO.includes(String(sessionType).toLowerCase())
-    ? ['min', 'distance', 'unit', 'rest']
-    : ['sets', 'reps', 'weight', 'min'];
-}
 const ALL_FIELDS = ['sets', 'reps', 'weight', 'min', 'distance', 'unit', 'rest'];
-
-/**
- * Number input that keeps the raw text while typing ("1." / "") and reports
- * a number (or null) upward. `scale` converts display units (e.g. minutes -> seconds).
- */
-function NumInput({ value, onChange, decimal = false, scale = 1, ...props }) {
-  const toText = (v) => (v == null ? '' : String(Math.round((v / scale) * 100) / 100));
-  const [text, setText] = useState(toText(value));
-  useEffect(() => {
-    const parsed = text === '' ? null : Number(text) * scale;
-    if (parsed !== value && !(Number.isNaN(parsed) && value == null)) setText(toText(value));
-  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  return (
-    <Input
-      type="text"
-      inputMode={decimal ? 'decimal' : 'numeric'}
-      value={text}
-      onChange={(e) => {
-        const t = e.target.value.replace(',', '.');
-        if (!/^\d*\.?\d*$/.test(t)) return;
-        setText(t);
-        if (t === '' || t === '.') return onChange(null);
-        const n = Number(t) * scale;
-        onChange(decimal ? Math.round(n * 100) / 100 : Math.round(n));
-      }}
-      {...props}
-    />
-  );
-}
 
 function Field({ label, children }) {
   return (
