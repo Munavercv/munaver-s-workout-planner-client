@@ -74,7 +74,7 @@ function Stats() {
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       <StatTile icon={Flame} label="Current streak" value={s.currentStreak} unit={s.currentStreak === 1 ? 'day' : 'days'} hint="Rest days don't break it" />
-      <StatTile icon={Trophy} label="Best streak" value={s.longestStreak} unit={s.longestStreak === 1 ? 'day' : 'days'} hint={`${s.totalWorkouts} workouts total`} />
+      <StatTile icon={Trophy} label="Best streak" value={s.longestStreak} unit={s.longestStreak === 1 ? 'day' : 'days'} hint={`${s.totalWorkouts} ${s.totalWorkouts === 1 ? 'workout' : 'workouts'} total`} />
       <StatTile icon={Target} label="Last 4 weeks" value={pct(s.completion4w)} unit={s.completion4w == null ? '' : '%'} hint={s.completion12w != null ? `12 weeks: ${s.completion12w}%` : 'of planned sessions'} />
       <StatTile icon={CalendarRange} label="This week" value={`${s.thisWeek.completed}/${s.thisWeek.planned}`} hint="sessions done" />
     </div>
