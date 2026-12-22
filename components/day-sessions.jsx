@@ -38,7 +38,7 @@ export function DaySessions({ day, queryKey, compact = false }) {
         title="No active plan"
         description="Create your weekly plan once, and each day's workout shows up here automatically."
         action={
-          <Button className="h-11 w-full" render={<Link href="/plans" />}>
+          <Button className="h-11 w-full" nativeButton={false} render={<Link href="/plans" />}>
             Create a plan
           </Button>
         }
