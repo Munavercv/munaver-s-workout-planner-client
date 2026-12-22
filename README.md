@@ -1,20 +1,51 @@
-# Planner Web
+# Planner
 
-Next.js 15 (App Router, plain JavaScript) frontend for the Planner fitness tracker: today's workout, one-tap check-off, streaks/history, and exercise demo videos. Responsive (phone bottom tabs, desktop sidebar) and installable as a PWA.
+Fitness plan tracker: today's workout, one-tap check-off with actual results, streaks/history, and exercise demo videos. Responsive (phone bottom tabs, desktop sidebar) and installable as a PWA.
 
-The API lives in its own repo (`planner-server`). Requests to `/api/*` are proxied to `API_URL` by `next.config.mjs`, so the browser sees one origin and the auth cookie stays first-party (no CORS).
+One Next.js 15 app (App Router, plain JavaScript) with MongoDB. The UI and the API deploy together, e.g. to Vercel. Requires Node 22.9+.
 
 ## Local setup
 ```bash
 npm install
-cp .env.example .env.local   # API_URL=http://localhost:4000
-npm run dev                  # http://localhost:3000 (start the API first)
+cp .env.example .env   # set JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
+docker compose up -d   # local MongoDB on 127.0.0.1:27017
+npm run seed           # creates the first admin account
+npm run dev            # http://localhost:3000
 ```
+
+## Scripts
+| Script | What it does |
+|---|---|
+| `npm run dev` | Start the dev server (UI + API) |
+| `npm run build` / `npm start` | Production build / serve it |
+| `npm run seed` | Create/promote the admin from `ADMIN_*` env vars (safe to re-run; `RESET_ADMIN_PASSWORD=true` to reset) |
+| `npm test` | API tests (Vitest) against a throwaway `planner_test` DB on the Docker Mongo (override with `TEST_MONGODB_URI`; the name must contain "test") |
+| `npm run lint` | ESLint |
+
+## Local database (Docker)
+| Command | What it does |
+|---|---|
+| `docker compose up -d` | Start MongoDB in the background |
+| `docker compose ps` | Check it's running / healthy |
+| `docker compose down` | Stop it (data is kept) |
+| `docker compose down -v` | Stop and **delete all local data** |
+| `docker compose --profile ui up -d` | Also start mongo-express GUI at http://localhost:8081 |
+| `docker exec -it planner-mongo mongosh planner` | Open a Mongo shell |
+
+## Code layout
+| Path | What's there |
+|---|---|
+| `app/` | Pages (`(auth)`, `(app)`) and `api/[...path]/route.js`, which hands every `/api/*` request to the API |
+| `components/`, `lib/` | UI components, client hooks and helpers |
+| `server/` | The API: `routes.js` (route table), `http/` (request handling, auth, rate limiting, errors), `controllers/`, `services/`, `models/` (Mongoose), `utils/`, `config/` |
+| `middleware.js` | Redirects pages to `/login` without a session cookie (the API does the real auth check) |
+| `scripts/seed.js` | Admin seed script |
+| `test/` | API tests; `test/request.js` calls the handler in-process |
 
 ## Screens
 | Route | What it does |
 |---|---|
-| `/today` | Today's sessions from your active plan; tick items, mark the session done, watch demos, add a note |
+| `/today` | Today's sessions from your active plan; tick items, mark the session done (records actual results against the targets), watch demos |
 | `/plans`, `/plans/[id]` | Your plans (one active), weekly editor: sessions per day, items with sets/reps/weight/time/distance/rest, drag to reorder, copy a day, templates |
 | `/library` | Exercise demos: YouTube links, uploaded videos (Cloudinary), other links, form cues; admin can share |
 | `/history` | Streak and completion stats, month calendar, 12-week heatmap; tap a day to see or back-fill it |
@@ -22,12 +53,32 @@ npm run dev                  # http://localhost:3000 (start the API first)
 | `/admin` | (admin) Invite codes/links, activate/deactivate/promote/delete users |
 | `/login`, `/register` | Sign in; register with an invite code (`/register?code=XXXX-XXXX` prefills it) |
 
-## Stack
-Tailwind CSS v4, shadcn/ui (Base UI, JS), TanStack Query, React Hook Form + Zod, dnd-kit, lucide-react, next-themes.
+## API overview
+All routes are under `/api`. Everything except auth/health needs the session cookie (httpOnly JWT), and every query is scoped to the signed-in user (another user's plan returns 404).
 
-## Deploy (Vercel)
-1. Deploy the API first (see the server repo) and note its URL.
-2. Push this repo to GitHub and import it in Vercel (framework: Next.js).
-3. Set the env var `API_URL=https://<your-api>.onrender.com`.
-4. Deploy, then set the API's `CLIENT_ORIGIN` to the Vercel URL.
-5. On your phone, open the site and choose **Add to Home Screen** (iOS Safari: Share → Add to Home Screen).
+| Area | Routes |
+|---|---|
+| Auth | `POST /auth/register` (invite code) · `POST /auth/login` · `POST /auth/logout` · `GET/PATCH /auth/me` · `POST /auth/me/password` |
+| Plans | `GET/POST /plans` · `GET/PUT/DELETE /plans/:id` · `POST /plans/:id/activate\|deactivate\|duplicate` · `GET /plans/templates` · `POST /plans/templates/:id/copy` |
+| Days | `GET /today` · `GET /days/:date` · `PUT /logs/:date/:sessionId` (tick, items done, actual results per item, notes, rating) |
+| History | `GET /history?from&to` (per-day status) · `GET /stats` (streaks, completion %) |
+| Library | `GET/POST /exercises` · `GET/PUT/DELETE /exercises/:id` · `POST /exercises/:id/copy` · `GET /media/config` · `POST /media/sign` |
+| Admin | `GET /admin/users` · `PATCH/DELETE /admin/users/:id` · `GET/POST /admin/invites` · `DELETE /admin/invites/:id` |
+
+Key rules:
+- **Dates** are `YYYY-MM-DD` in the user's timezone (set in Settings), so "today" is right wherever they are.
+- **Logs snapshot the session**, so editing or switching plans never rewrites history.
+- **Streaks**: rest days and an unfinished today never break a streak; days before the plan was activated count as "untracked", not missed.
+- **Sign-in rate limit**: 20 login/register attempts per IP per 15 minutes, counted in MongoDB so it holds across serverless instances.
+- **Admin** manages accounts and invites, marks plans as templates and exercises as shared. Admins can't read other users' plans or logs.
+
+## Deploy (Vercel + MongoDB Atlas + Cloudinary)
+1. **MongoDB Atlas**: create a free M0 cluster and a database user with a strong password. Under *Network Access* allow `0.0.0.0/0` (Vercel has no fixed IPs). Copy the connection string and add the database name, e.g. `mongodb+srv://user:pass@cluster.xxxxx.mongodb.net/planner`.
+2. **Cloudinary** (optional, for video uploads): create a free account and copy cloud name, API key and secret. Without it, YouTube/links still work.
+3. **Vercel**: import the repo (framework: Next.js) and set these environment variables:
+   - `MONGODB_URI`: your Atlas string
+   - `JWT_SECRET`: a long random string (not the one you use locally)
+   - Cloudinary keys if using uploads
+4. **Create the admin** once, from your computer, against Atlas: put `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL` and a **strong** `ADMIN_PASSWORD` in a file such as `.env.production` (it's git-ignored), then run `node --env-file=.env.production scripts/seed.js`.
+5. Check `https://<your-app>.vercel.app/api/health`, then sign in.
+6. On your phone, open the site and install it: Android Chrome → ⋮ → **Install app**; iOS Safari → Share → **Add to Home Screen**.
