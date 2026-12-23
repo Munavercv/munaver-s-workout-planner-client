@@ -271,7 +271,7 @@ export function PlanEditor({ id }) {
               maxLength={80}
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
               placeholder="Plan name"
-              className="h-11 text-base font-medium"
+              className="h-10 md:h-11 text-base font-medium"
             />
             <Textarea
               aria-label="Plan description"

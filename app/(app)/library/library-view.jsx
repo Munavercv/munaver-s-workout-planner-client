@@ -165,7 +165,7 @@ export function LibraryView() {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search exercises"
                   aria-label="Search exercises"
-                  className="h-11 pl-9 text-base md:text-sm"
+                  className="h-10 md:h-11 pl-9 text-base md:text-sm"
                 />
               </div>
               {hasShared && (

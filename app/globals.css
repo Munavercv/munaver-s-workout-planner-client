@@ -148,11 +148,11 @@
     --text-xs: 0.8125rem;
     --text-sm: 0.9rem;
   }
-  /* iOS zooms the page when a focused field is smaller than 16px. */
+  /* Under 16px, iOS zooms in on focus: NoFocusZoom (components/providers.jsx) stops that. */
   input,
   select,
   textarea {
-    font-size: 16px;
+    font-size: 0.9375rem;
   }
 }
 

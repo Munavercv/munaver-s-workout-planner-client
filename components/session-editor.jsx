@@ -61,7 +61,7 @@ function CustomTypeSheet({ open, onOpenChange, onAdd }) {
             placeholder="e.g. Climbing, Boxing, Pilates"
             className={fieldClass}
           />
-          <Button type="submit" className="h-11 w-full" disabled={!value.trim()}>
+          <Button type="submit" className="h-10 md:h-11 w-full" disabled={!value.trim()}>
             Add type
           </Button>
         </form>
@@ -259,7 +259,7 @@ export function SessionEditor({ session, index, count, onChange, onAction }) {
       </datalist>
 
       <div className="border-t p-2">
-        <Button variant="ghost" className="h-11 w-full text-primary hover:text-primary" onClick={() => addItem()}>
+        <Button variant="ghost" className="h-10 md:h-11 w-full text-primary hover:text-primary" onClick={() => addItem()}>
           <Plus aria-hidden /> Add item
         </Button>
       </div>

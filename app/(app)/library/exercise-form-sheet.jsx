@@ -148,7 +148,7 @@ export function ExerciseFormSheet({ open, onOpenChange, exercise, onSaved }) {
         title={exercise ? 'Edit exercise' : 'New exercise'}
         size="lg"
         footer={
-          <Button className="h-11 w-full" onClick={save} disabled={pending || uploading}>
+          <Button className="h-10 md:h-11 w-full" onClick={save} disabled={pending || uploading}>
             {pending && <Loader2 className="animate-spin" aria-hidden />}
             {exercise ? 'Save' : 'Add to library'}
           </Button>
@@ -201,7 +201,7 @@ export function ExerciseFormSheet({ open, onOpenChange, exercise, onSaved }) {
                     aria-label="Video link"
                     aria-invalid={!!linkError}
                   />
-                  <Button variant="outline" className="h-11 shrink-0 px-4" onClick={addLink} disabled={!link.trim()}>
+                  <Button variant="outline" className="h-10 md:h-11 shrink-0 px-4" onClick={addLink} disabled={!link.trim()}>
                     Add
                   </Button>
                 </div>
@@ -216,7 +216,7 @@ export function ExerciseFormSheet({ open, onOpenChange, exercise, onSaved }) {
                         <Progress value={progress} />
                       </div>
                     ) : (
-                      <Button variant="outline" className="h-11 w-full border-dashed" onClick={() => fileRef.current?.click()}>
+                      <Button variant="outline" className="h-10 md:h-11 w-full border-dashed" onClick={() => fileRef.current?.click()}>
                         <Upload aria-hidden /> Upload a video
                       </Button>
                     )}

@@ -96,7 +96,7 @@ function ProfileForm({ user }) {
       )}
 
       <div className="flex justify-end">
-        <Button type="submit" className="h-11 w-full px-5 md:w-auto" disabled={!isDirty || updateMe.isPending}>
+        <Button type="submit" className="h-10 md:h-11 w-full px-5 md:w-auto" disabled={!isDirty || updateMe.isPending}>
           {updateMe.isPending && <Loader2 className="animate-spin" aria-hidden />}
           Save
         </Button>
@@ -180,7 +180,7 @@ function PasswordForm() {
         <Button
           type="submit"
           variant="outline"
-          className="h-11 w-full px-5 md:w-auto"
+          className="h-10 md:h-11 w-full px-5 md:w-auto"
           disabled={changePassword.isPending}
         >
           {changePassword.isPending && <Loader2 className="animate-spin" aria-hidden />}
@@ -241,7 +241,7 @@ function SessionTypes({ user }) {
           aria-label="New session type"
           className={fieldClass}
         />
-        <Button type="submit" variant="outline" className="h-11 shrink-0 px-4" disabled={!value.trim() || updateMe.isPending}>
+        <Button type="submit" variant="outline" className="h-10 md:h-11 shrink-0 px-4" disabled={!value.trim() || updateMe.isPending}>
           Add
         </Button>
       </form>
@@ -290,8 +290,8 @@ export function SettingsView() {
     return (
       <div className="space-y-4 py-6">
         <Skeleton className="h-6 w-40" />
-        <Skeleton className="h-11 w-full" />
-        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-10 md:h-11 w-full" />
+        <Skeleton className="h-10 md:h-11 w-full" />
       </div>
     );
   }
@@ -345,7 +345,7 @@ export function SettingsView() {
       <Section title="Session">
         <Button
           variant="destructive"
-          className="h-11 w-full px-5 md:w-auto"
+          className="h-10 md:h-11 w-full px-5 md:w-auto"
           onClick={() => logout.mutate()}
           disabled={logout.isPending}
         >

@@ -21,7 +21,7 @@ function Choice({ label, value, options, onChange, className }) {
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            'min-h-12 rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
+            'min-h-10 md:min-h-12 rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
             value === o.value ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-muted',
           )}
         >
@@ -48,7 +48,7 @@ export function SkipSheet({ open, onOpenChange, session, date, pending, onSkip, 
         size="sm"
         footer={
           <Button
-            className="h-12 w-full text-base"
+            className="h-11 md:h-12 w-full text-base"
             disabled={pending || (scope === 'range' && !validTo)}
             onClick={() => (scope === 'one' ? onSkip(reason) : onBreak({ from: date, to, reason }))}
           >

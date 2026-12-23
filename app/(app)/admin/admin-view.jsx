@@ -99,7 +99,7 @@ function Invites() {
           onChange={(e) => setNote(e.target.value)}
           placeholder="Who is it for? (optional)"
           aria-label="Invite note"
-          className="h-11 text-base sm:flex-1 md:text-sm"
+          className="h-10 md:h-11 text-base sm:flex-1 md:text-sm"
         />
         <div className="flex gap-2">
           <div className="w-32">
@@ -110,7 +110,7 @@ function Invites() {
               <option value="90">90 days</option>
             </NativeSelect>
           </div>
-          <Button type="submit" className="h-11 flex-1 px-4 sm:flex-none" disabled={create.isPending}>
+          <Button type="submit" className="h-10 md:h-11 flex-1 px-4 sm:flex-none" disabled={create.isPending}>
             {create.isPending && <Loader2 className="animate-spin" aria-hidden />}
             Create invite
           </Button>
