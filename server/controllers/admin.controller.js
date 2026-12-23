@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { User, ROLES } from '../models/User.js';
 import { Invite, generateInviteCode } from '../models/Invite.js';
 import { Plan } from '../models/Plan.js';
+import { Break } from '../models/Break.js';
+import { SessionChange } from '../models/SessionChange.js';
 import { PastSchedule } from '../models/PastSchedule.js';
 import { WorkoutLog } from '../models/WorkoutLog.js';
 import { Exercise } from '../models/Exercise.js';
@@ -74,6 +76,8 @@ export async function deleteUser(req, res) {
   await Promise.all([
     Plan.deleteMany({ owner: user._id }),
     PastSchedule.deleteMany({ user: user._id }),
+    SessionChange.deleteMany({ user: user._id }),
+    Break.deleteMany({ user: user._id }),
     WorkoutLog.deleteMany({ user: user._id }),
     Exercise.deleteMany({ owner: user._id }),
     Invite.deleteMany({ createdBy: user._id, usedAt: null }),

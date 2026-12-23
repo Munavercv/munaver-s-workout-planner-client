@@ -26,8 +26,8 @@ import { useActivatePlan, usePlan, useSavePlan } from '@/lib/queries';
 import { WEEKDAYS, WEEKDAYS_SHORT, WEEK_ORDER } from '@/lib/format';
 import { newId } from '@/lib/ids';
 import { cn } from '@/lib/utils';
-import { SessionEditor, blankItem } from './session-editor';
-import { isBlankItem } from './item-row';
+import { SessionEditor, blankItem } from '@/components/session-editor';
+import { hasUnnamedItem, withoutBlankItems } from '@/components/item-row';
 import { CopyDaySheet } from './copy-day-sheet';
 
 const ITEM_FIELDS = ['_id', 'exercise', 'name', 'sets', 'reps', 'weight', 'durationSec', 'distance', 'distanceUnit', 'restSec', 'notes'];
@@ -207,13 +207,11 @@ export function PlanEditor({ id }) {
       setShowDetails(true);
       return toast.error('Plan name is required');
     }
-    // Drop completely empty rows (e.g. left over from pressing Enter); require names on the rest.
     const days = draft.days.map((d) => ({
       ...d,
-      sessions: d.sessions.map((s) => ({ ...s, items: s.items.filter((i) => !isBlankItem(i)) })),
+      sessions: d.sessions.map((s) => ({ ...s, items: withoutBlankItems(s.items) })),
     }));
-    const unnamed = days.flatMap((d) => d.sessions.flatMap((s) => s.items)).some((i) => !i.name?.trim());
-    if (unnamed) return toast.error('An item has numbers but no name. Give it a name or remove it.');
+    if (days.some((d) => d.sessions.some((s) => hasUnnamedItem(s.items)))) return toast.error('An item has numbers but no name. Give it a name or remove it.');
 
     const body = {
       name: draft.name.trim(),

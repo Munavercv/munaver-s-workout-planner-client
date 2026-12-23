@@ -28,7 +28,7 @@ export async function getPlanOn(user, date) {
 export function listPastSchedules(user) {
   return PastSchedule.find({ user: user._id })
     .sort({ until: 1 })
-    .select('until activatedAt days.weekday days.sessions._id')
+    .select('until plan activatedAt days.weekday days.sessions._id')
     .lean();
 }
 

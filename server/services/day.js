@@ -1,5 +1,6 @@
 import { WorkoutLog } from '../models/WorkoutLog.js';
 import { getPlanOn, sessionsForWeekday } from './schedule.js';
+import { breakOn, loadChanges, occurrencesOn } from './occurrences.js';
 import { exerciseIdsInSessions, exerciseMap } from './exercises.js';
 import { todayInTz, weekdayOf, addDays } from '../utils/dates.js';
 
@@ -43,22 +44,37 @@ export const isFrozen = (log, today) => log.completed || log.date !== today;
 export async function getDay(user, date) {
   const today = todayInTz(user.timezone);
   const weekday = weekdayOf(date);
-  const [plan, logs] = await Promise.all([
+  const [plan, logs, loaded] = await Promise.all([
     getPlanOn(user, date),
     WorkoutLog.find({ user: user._id, date }),
+    loadChanges(user, date, date),
   ]);
 
   const logById = new Map(logs.map((l) => [String(l.sessionId), l]));
-  const scheduled = sessionsForWeekday(plan, weekday);
+  const occurrences = occurrencesOn(date, sessionsForWeekday(plan, weekday), loaded, plan);
+  const pause = breakOn(date, loaded);
   const sessions = [];
 
-  for (const s of scheduled) {
-    const log = logById.get(String(s._id));
-    logById.delete(String(s._id));
-    const source = log && isFrozen(log, today) ? log.snapshot : s;
-    sessions.push({ ...plain(source), _id: String(s._id), log: serializeLog(log), scheduled: true });
+  for (const { session, id, state, change, movedFrom } of occurrences) {
+    // A moved-away session keeps its unfinished log, hidden, so undoing the move restores it.
+    const log = state === 'moved' ? null : logById.get(id);
+    logById.delete(id);
+    const source = log && isFrozen(log, today) ? log.snapshot : session;
+    sessions.push({
+      ...plain(source),
+      _id: id,
+      log: serializeLog(log),
+      scheduled: true,
+      extra: false,
+      movedFrom,
+      // Doing it anyway beats a skip.
+      change:
+        state === 'planned' || log?.completed
+          ? null
+          : { kind: change?.kind ?? 'break', reason: (change ?? pause).reason, toDate: change?.toDate ?? null },
+    });
   }
-  // Logged sessions that are no longer in the plan (plan edited or switched later).
+  // Extra workouts, and logged sessions no longer in the plan (plan edited or switched later).
   // Today's unfinished ones follow the plan, so a removed session disappears.
   for (const log of logById.values()) {
     if (!isFrozen(log, today)) continue;
@@ -67,6 +83,9 @@ export async function getDay(user, date) {
       _id: String(log.sessionId),
       log: serializeLog(log),
       scheduled: false,
+      extra: !!log.extra,
+      movedFrom: null,
+      change: null,
     });
   }
 
@@ -74,11 +93,13 @@ export async function getDay(user, date) {
 
   return {
     date,
+    today,
     weekday,
     isToday: date === today,
     isFuture: date > today,
     editable: date <= today && date >= addDays(today, -BACKFILL_DAYS),
     plan: plan ? { id: String(plan._id), name: plan.name } : null,
+    break: pause && { id: String(pause._id), from: pause.from, to: pause.to, reason: pause.reason },
     sessions,
     exercises,
   };

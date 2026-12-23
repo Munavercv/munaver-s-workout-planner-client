@@ -85,7 +85,7 @@ export const blankItem = () => ({
   notes: '',
 });
 
-/** Edits one session in place. `onChange(nextSession)`; `onAction('up'|'down'|'duplicate'|'delete')`. */
+/** Edits one session in place. `onChange(nextSession)`; `onAction('up'|'down'|'duplicate'|'delete')` adds the session menu. */
 export function SessionEditor({ session, index, count, onChange, onAction }) {
   const { data: me } = useMe();
   const updateMe = useUpdateMe();
@@ -175,28 +175,30 @@ export function SessionEditor({ session, index, count, onChange, onAction }) {
             <option value={CUSTOM}>+ Custom type…</option>
           </NativeSelect>
         </div>
-        <div className="ml-auto">
-          <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-10" aria-label="Session actions" />}>
-              <MoreVertical className="size-5" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem className="h-10" disabled={index === 0} onClick={() => onAction('up')}>
-                <ArrowUp /> Move up
-              </DropdownMenuItem>
-              <DropdownMenuItem className="h-10" disabled={index === count - 1} onClick={() => onAction('down')}>
-                <ArrowDown /> Move down
-              </DropdownMenuItem>
-              <DropdownMenuItem className="h-10" onClick={() => onAction('duplicate')}>
-                <Copy /> Duplicate
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="h-10" variant="destructive" onClick={() => onAction('delete')}>
-                <Trash2 /> Delete session
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+        {onAction && (
+          <div className="ml-auto">
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-10" aria-label="Session actions" />}>
+                <MoreVertical className="size-5" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuItem className="h-10" disabled={index === 0} onClick={() => onAction('up')}>
+                  <ArrowUp /> Move up
+                </DropdownMenuItem>
+                <DropdownMenuItem className="h-10" disabled={index === count - 1} onClick={() => onAction('down')}>
+                  <ArrowDown /> Move down
+                </DropdownMenuItem>
+                <DropdownMenuItem className="h-10" onClick={() => onAction('duplicate')}>
+                  <Copy /> Duplicate
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="h-10" variant="destructive" onClick={() => onAction('delete')}>
+                  <Trash2 /> Delete session
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )}
       </div>
 
       <div className="space-y-3 p-3">

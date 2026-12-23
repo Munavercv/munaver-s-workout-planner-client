@@ -26,7 +26,7 @@ const itemSchema = z.object({
   notes: z.string().trim().max(300).optional(),
 });
 
-const sessionSchema = z.object({
+export const sessionSchema = z.object({
   _id: objectId.optional(),
   type: z.string().trim().min(1, 'Session type is required').max(40),
   title: z.string().trim().max(100).optional(),

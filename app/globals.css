@@ -13,6 +13,15 @@
   }
 }
 
+/* Diagonal stripes, layered over a background colour: "skipped" days. */
+@utility bg-stripes {
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--muted-foreground) 30%, transparent) 0 1.5px,
+    transparent 1.5px 5px
+  );
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

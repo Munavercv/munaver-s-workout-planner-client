@@ -45,7 +45,7 @@ npm run dev            # http://localhost:3000
 ## Screens
 | Route | What it does |
 |---|---|
-| `/today` | Today's sessions from your active plan; tick items, mark the session done (records actual results against the targets), watch demos |
+| `/today` | Today's sessions from your active plan; tick items, mark the session done (records actual results against the targets), move or skip a session, log an extra workout, watch demos |
 | `/plans`, `/plans/[id]` | Your plans (one active), weekly editor: sessions per day, items with sets/reps/weight/time/distance/rest, drag to reorder, copy a day, templates |
 | `/library` | Exercise demos: YouTube links, uploaded videos (Cloudinary), other links, form cues; admin can share |
 | `/history` | Streak and completion stats, month calendar, 12-week heatmap; tap a day to see or back-fill it |
@@ -61,6 +61,7 @@ All routes are under `/api`. Everything except auth/health needs the session coo
 | Auth | `POST /auth/register` (invite code) · `POST /auth/login` · `POST /auth/logout` · `GET/PATCH /auth/me` · `POST /auth/me/password` |
 | Plans | `GET/POST /plans` · `GET/PUT/DELETE /plans/:id` · `POST /plans/:id/activate\|deactivate\|duplicate` · `GET /plans/templates` · `POST /plans/templates/:id/copy` |
 | Days | `GET /today` · `GET /days/:date` · `PUT /logs/:date/:sessionId` (tick, items done, actual results per item, notes, rating) |
+| One-off changes | `PUT/DELETE /changes/:date/:sessionId` (skip or move one session) · `POST /breaks` · `POST /breaks/:id/end` · `DELETE /breaks/:id` · `POST /logs/:date/extra` · `DELETE /logs/:date/:sessionId` (extras only) · `GET /upcoming` |
 | History | `GET /history?from&to` (per-day status) · `GET /stats` (streaks, completion %) |
 | Library | `GET/POST /exercises` · `GET/PUT/DELETE /exercises/:id` · `POST /exercises/:id/copy` · `GET /media/config` · `POST /media/sign` |
 | Admin | `GET /admin/users` · `PATCH/DELETE /admin/users/:id` · `GET/POST /admin/invites` · `DELETE /admin/invites/:id` |
@@ -69,7 +70,9 @@ Key rules:
 - **Dates** are `YYYY-MM-DD` in the user's timezone (set in Settings), so "today" is right wherever they are.
 - **Logs snapshot the session**, so editing or switching plans never rewrites history.
 - **Past days keep their schedule**: when the active plan is edited, switched, deactivated or deleted, the outgoing week is saved (`PastSchedule`). Days before the change are judged, shown and back-filled against what was planned then; the change counts from today.
-- **Streaks**: rest days and an unfinished today never break a streak; days before your first plan was activated count as "untracked", not missed.
+- **Skips, moves and breaks** change one date, never the weekly plan. Skipped sessions are left out of streaks and completion %; a moved session counts on its new day (up to 7 days ahead).
+- **Extra workouts** count as workouts and make a rest day "done", but don't make up for a missed planned session or change completion %.
+- **Streaks**: rest days, skipped days and an unfinished today never break a streak; days before your first plan was activated count as "untracked", not missed.
 - **Sign-in rate limit**: 20 login/register attempts per IP per 15 minutes, counted in MongoDB so it holds across serverless instances.
 - **Admin** manages accounts and invites, marks plans as templates and exercises as shared. Admins can't read other users' plans or logs.
 
