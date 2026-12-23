@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils';
 /**
  * Status encoding: shape + fill, never colour alone.
  * done = solid accent, partial = light accent tint, missed = dashed outline,
- * rest = faint neutral fill, pending (today) = accent ring.
+ * rest = faint neutral fill, skipped = diagonal stripes, pending (today) = accent ring.
  */
 const STATUS = {
   done: { label: 'Done', cell: 'bg-primary text-primary-foreground' },
@@ -32,10 +32,11 @@ const STATUS = {
   missed: { label: 'Missed', cell: 'border-2 border-dashed border-muted-foreground/45 text-muted-foreground' },
   pending: { label: 'Today, to do', cell: 'ring-2 ring-primary ring-inset text-foreground' },
   rest: { label: 'Rest day', cell: 'bg-muted text-muted-foreground' },
+  skipped: { label: 'Skipped', cell: 'bg-muted bg-stripes text-muted-foreground' },
   future: { label: 'Upcoming', cell: 'text-muted-foreground/60' },
   untracked: { label: 'Before tracking', cell: 'text-muted-foreground/50' },
 };
-const LEGEND = ['done', 'partial', 'missed', 'rest'];
+const LEGEND = ['done', 'partial', 'missed', 'rest', 'skipped'];
 
 function describe(day) {
   const s = STATUS[day.status];
@@ -73,7 +74,7 @@ function Stats() {
   const pct = (v) => (v == null ? '–' : v);
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      <StatTile icon={Flame} label="Current streak" value={s.currentStreak} unit={s.currentStreak === 1 ? 'day' : 'days'} hint="Rest days don't break it" />
+      <StatTile icon={Flame} label="Current streak" value={s.currentStreak} unit={s.currentStreak === 1 ? 'day' : 'days'} hint="Rest and skipped days don't break it" />
       <StatTile icon={Trophy} label="Best streak" value={s.longestStreak} unit={s.longestStreak === 1 ? 'day' : 'days'} hint={`${s.totalWorkouts} ${s.totalWorkouts === 1 ? 'workout' : 'workouts'} total`} />
       <StatTile icon={Target} label="Last 4 weeks" value={pct(s.completion4w)} unit={s.completion4w == null ? '' : '%'} hint={s.completion12w != null ? `12 weeks: ${s.completion12w}%` : 'of planned sessions'} />
       <StatTile icon={CalendarRange} label="This week" value={`${s.thisWeek.completed}/${s.thisWeek.planned}`} hint="sessions done" />

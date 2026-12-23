@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { SessionTypeBadge } from '@/components/session-type-badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useHistory, usePlans, useStats } from '@/lib/queries';
+import { useHistory, useStats, useUpcoming } from '@/lib/queries';
 import { WEEKDAYS, WEEKDAYS_SHORT, addDays, itemSummary, weekdayOf } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -53,6 +53,7 @@ const STATUS_DOT = {
   missed: 'border-2 border-dashed border-muted-foreground/45',
   pending: 'ring-2 ring-primary ring-inset',
   rest: 'bg-muted',
+  skipped: 'bg-muted bg-stripes',
   future: 'border border-border',
   untracked: 'border border-border',
 };
@@ -62,6 +63,7 @@ const STATUS_LABEL = {
   missed: 'missed',
   pending: 'to do',
   rest: 'rest',
+  skipped: 'skipped',
   future: 'upcoming',
   untracked: 'not tracked',
 };
@@ -135,25 +137,12 @@ function Streak() {
   );
 }
 
-function NextUp({ date }) {
-  const { data: plans } = usePlans();
-  if (!plans) return <Skeleton className="h-32 rounded-2xl" />;
-  const plan = plans.find((p) => p.isActive);
-  if (!plan) return null;
-
-  const today = weekdayOf(date);
-  let next = null;
-  for (let i = 1; i <= 7; i++) {
-    const wd = (today + i) % 7;
-    const sessions = plan.days.find((d) => d.weekday === wd)?.sessions || [];
-    if (sessions.length) {
-      next = { inDays: i, weekday: wd, sessions };
-      break;
-    }
-  }
+export function NextUp({ date }) {
+  const { data: next, isPending } = useUpcoming();
+  if (isPending) return <Skeleton className="h-32 rounded-2xl" />;
   if (!next) return null;
 
-  const when = next.inDays === 1 ? 'Tomorrow' : WEEKDAYS[next.weekday];
+  const when = next.date === addDays(date, 1) ? 'Tomorrow' : WEEKDAYS[weekdayOf(next.date)];
   return (
     <section className="rounded-2xl border bg-card p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Next up · {when}</p>
@@ -186,7 +175,7 @@ function NextUp({ date }) {
   );
 }
 
-function Week({ date }) {
+export function Week({ date }) {
   const monday = addDays(date, -((weekdayOf(date) + 6) % 7));
   const { data: days } = useHistory(monday, addDays(monday, 6));
   return (

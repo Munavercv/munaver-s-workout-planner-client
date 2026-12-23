@@ -29,6 +29,11 @@ export const isBlankItem = (i) =>
   !i.name?.trim() && i.sets == null && !i.reps && !i.weight && i.durationSec == null &&
   i.distance == null && i.restSec == null && !i.notes && !i.exercise;
 
+/** Before saving: drop empty rows (e.g. left over from pressing Enter)… */
+export const withoutBlankItems = (items) => items.filter((i) => !isBlankItem(i));
+/** …and check that the rest have a name. */
+export const hasUnnamedItem = (items) => items.some((i) => !i.name?.trim());
+
 /**
  * One item in a session. Shows as plain data (name + details); tapping it switches
  * that row to inline form fields until "Done".

@@ -5,7 +5,8 @@ import { HttpError } from '../http/errors.js';
 import { dateStr } from '../utils/schemas.js';
 import { addDays, todayInTz, weekdayOf } from '../utils/dates.js';
 import { BACKFILL_DAYS, getDay, isFrozen } from '../services/day.js';
-import { getActivePlan, sessionsForWeekday } from '../services/plans.js';
+import { getPlanOn, sessionsForWeekday } from '../services/schedule.js';
+import { loadChanges, occurrencesOn } from '../services/occurrences.js';
 import { computeStats, daySummaries } from '../services/history.js';
 
 export const dateParams = z.object({ date: dateStr });
@@ -58,23 +59,28 @@ export async function updateLog(req, res) {
   if (date < addDays(today, -BACKFILL_DAYS)) throw new HttpError(400, 'That day is too far back');
 
   let log = await WorkoutLog.findOne({ user: req.user._id, date, sessionId });
-  if (!log || !isFrozen(log, today)) {
-    // New log, or today's unfinished one: (re)take the snapshot from the current plan,
+  if (log?.extra && req.body.completed === false) {
+    throw new HttpError(400, 'Delete an extra workout instead');
+  }
+  if (!log?.completed) {
+    const [plan, loaded] = await Promise.all([getPlanOn(req.user, date), loadChanges(req.user, date, date)]);
+    const planned = occurrencesOn(date, sessionsForWeekday(plan, weekdayOf(date)), loaded, plan);
+    const found = planned.find((o) => o.id === sessionId);
+    if (found?.state === 'moved') throw new HttpError(409, 'That session was moved to another day');
+
+    // New log, or today's unfinished one: (re)take the snapshot from that day's plan,
     // so completing it records the version of the session the user actually sees.
-    const plan = await getActivePlan(req.user);
-    const session = sessionsForWeekday(plan, weekdayOf(date)).find(
-      (s) => String(s._id) === sessionId,
-    );
-    if (!session) throw new HttpError(404, 'Session not found for that day');
-    const snapshot = JSON.parse(JSON.stringify(session));
-    if (log) {
+    const retake = !log || !isFrozen(log, today);
+    if (retake && !found) throw new HttpError(404, 'Session not found for that day');
+    const snapshot = retake && JSON.parse(JSON.stringify(found.session));
+    if (retake && log) {
       log.snapshot = snapshot;
-      log.plan = plan._id;
+      log.plan = found.plan;
       const current = new Set((snapshot.items || []).map((i) => String(i._id)));
       log.itemsDone = log.itemsDone.filter((id) => current.has(String(id)));
       log.actuals = log.actuals.filter((a) => current.has(String(a.item)));
-    } else {
-      log = new WorkoutLog({ user: req.user._id, date, sessionId, plan: plan._id, snapshot });
+    } else if (retake) {
+      log = new WorkoutLog({ user: req.user._id, date, sessionId, plan: found.plan, snapshot });
     }
   }
 

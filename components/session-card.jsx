@@ -1,16 +1,26 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, CircleCheck, PencilLine, PlayCircle, Star } from 'lucide-react';
+import { CalendarArrowUp, Check, CircleCheck, CircleSlash, MoreVertical, PencilLine, PlayCircle, Star, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { MoveSheet } from '@/components/move-sheet';
+import { SkipSheet } from '@/components/skip-sheet';
 import { NumInput } from '@/components/num-input';
 import { Sheet, SheetContent } from '@/components/sheet';
 import { SessionTypeBadge } from '@/components/session-type-badge';
 import { ExerciseSheet } from '@/components/exercise-sheet';
-import { itemSummary } from '@/lib/format';
+import { SKIP_REASONS, addDays, formatShortDate, itemSummary } from '@/lib/format';
+import { useDayMutations } from '@/lib/queries';
 import { resultFields, targetMetrics, withActual } from '@/lib/metrics';
 import { cn } from '@/lib/utils';
 
@@ -231,17 +241,159 @@ function CompleteSheet({ open, onOpenChange, session, log, onSave, pending }) {
   );
 }
 
+const failed = (e) => toast.error(e.message || 'Could not save');
+
+/** "⋯" menu on an unfinished session: move it or skip it, this one time. */
+function SessionMenu({ session, date, today }) {
+  const { change, undoChange, startBreak } = useDayMutations();
+  const [sheet, setSheet] = useState(null); // 'move' | 'skip'
+  const close = () => setSheet(null);
+  const name = session.title || session.type;
+  const pending = change.isPending || startBreak.isPending;
+  // A missed session is most likely done today; today's goes to tomorrow.
+  const quick = date < today ? { to: today, label: 'today' } : { to: addDays(today, 1), label: 'tomorrow' };
+  const movable = date >= addDays(today, -7);
+
+  const undo = {
+    label: 'Undo',
+    onClick: () => undoChange.mutate({ date, sessionId: session._id }, { onError: failed }),
+  };
+  // A session that was already moved is tracked by its original day, so there's nothing to undo here.
+  const move = (toDate) =>
+    change.mutate(
+      { date, sessionId: session._id, kind: 'move', toDate },
+      {
+        onSuccess: () => {
+          close();
+          toast.success(`${name} moved to ${formatShortDate(toDate)}`, session.movedFrom ? {} : { action: undo });
+        },
+        onError: failed,
+      },
+    );
+  const skip = (reason) =>
+    change.mutate(
+      { date, sessionId: session._id, kind: 'skip', reason },
+      {
+        onSuccess: () => {
+          close();
+          toast.success(`${name} skipped`, { action: undo });
+        },
+        onError: failed,
+      },
+    );
+  const pause = (body) =>
+    startBreak.mutate(body, {
+      onSuccess: () => {
+        close();
+        toast.success(`Break set until ${formatShortDate(body.to)}`);
+      },
+      onError: failed,
+    });
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<Button variant="ghost" size="icon" className="size-10" disabled={pending} aria-label={`Move or skip ${name}`} />}
+        >
+          <MoreVertical className="size-5" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52">
+          {movable && (
+            <>
+              <DropdownMenuItem className="h-11" onClick={() => move(quick.to)}>
+                <CalendarArrowUp /> Move to {quick.label}
+              </DropdownMenuItem>
+              <DropdownMenuItem className="h-11" onClick={() => setSheet('move')}>
+                <CalendarArrowUp /> Move to another day…
+              </DropdownMenuItem>
+            </>
+          )}
+          <DropdownMenuItem className="h-11" onClick={() => setSheet('skip')}>
+            <CircleSlash /> Skip…
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {sheet === 'move' && (
+        <MoveSheet open onOpenChange={close} session={session} date={date} today={today} pending={pending} onMove={move} />
+      )}
+      {sheet === 'skip' && (
+        <SkipSheet open onOpenChange={close} session={session} date={date} pending={pending} onSkip={skip} onBreak={pause} />
+      )}
+    </>
+  );
+}
+
+/** Small stand-in for a session that was skipped or moved away. */
+function ChangedCard({ session, date, editable, onDoAnyway }) {
+  const { undoChange } = useDayMutations();
+  const { kind, reason, toDate } = session.change;
+  const text = kind === 'move' ? `Moved to ${formatShortDate(toDate)}` : `Skipped · ${SKIP_REASONS[reason]}`;
+  const Icon = kind === 'move' ? CalendarArrowUp : CircleSlash;
+  return (
+    <article className="flex items-center gap-3 self-start rounded-2xl border border-dashed p-4">
+      <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <h2 className="truncate font-medium text-muted-foreground">{session.title || session.type}</h2>
+        <p className="text-sm text-muted-foreground">{text}</p>
+      </div>
+      {editable &&
+        (kind === 'break' ? (
+          <Button variant="ghost" className="h-10" onClick={onDoAnyway}>
+            Do it anyway
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            className="h-10"
+            disabled={undoChange.isPending}
+            onClick={() => undoChange.mutate({ date, sessionId: session._id }, { onError: failed })}
+          >
+            Undo
+          </Button>
+        ))}
+    </article>
+  );
+}
+
+/** Delete button for an extra workout (planned sessions have "Undo" instead). */
+function DeleteExtra({ session, date }) {
+  const { removeExtra } = useDayMutations();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="ghost" className="h-12 px-4 text-muted-foreground" onClick={() => setOpen(true)}>
+        <Trash2 className="size-5" aria-hidden /> Delete
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Delete this extra workout?"
+        description="Its results and notes are removed for good."
+        pending={removeExtra.isPending}
+        onConfirm={() =>
+          removeExtra.mutate(
+            { date, sessionId: session._id },
+            { onSuccess: () => toast.success('Extra workout deleted'), onError: failed },
+          )
+        }
+      />
+    </>
+  );
+}
+
 /**
  * One session on a given day: items with optional per-item ticks, demo videos,
  * and "Mark session done", which opens the results form.
  */
-export function SessionCard({ session, exercises = {}, date, editable, onUpdate, pending }) {
+export function SessionCard({ session, exercises = {}, date, today, editable, onUpdate, pending }) {
   const log = session.log;
   const done = !!log?.completed;
   const itemsDone = new Set(log?.itemsDone || []);
   const actuals = new Map((log?.actuals || []).map((a) => [a.item, a]));
   const [demo, setDemo] = useState(null); // { item, exercise }
   const [formOpen, setFormOpen] = useState(false);
+  const [doAnyway, setDoAnyway] = useState(false); // train during a break
 
   const update = (body) => onUpdate({ date, sessionId: session._id, ...body });
 
@@ -251,6 +403,10 @@ export function SessionCard({ session, exercises = {}, date, editable, onUpdate,
     next.has(itemId) ? next.delete(itemId) : next.add(itemId);
     update({ itemsDone: [...next] });
   };
+
+  if (session.change && !doAnyway) {
+    return <ChangedCard session={session} date={date} editable={editable} onDoAnyway={() => setDoAnyway(true)} />;
+  }
 
   const tickedCount = session.items.filter((i) => itemsDone.has(i._id)).length;
 
@@ -263,9 +419,19 @@ export function SessionCard({ session, exercises = {}, date, editable, onUpdate,
     >
       <header className="flex items-start justify-between gap-3 p-4 pb-2">
         <div className="min-w-0">
-          <SessionTypeBadge type={session.type} />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <SessionTypeBadge type={session.type} />
+            {session.extra && (
+              <span className="inline-flex h-6 items-center rounded-full bg-primary/10 px-2 text-xs font-medium text-primary">
+                Extra
+              </span>
+            )}
+          </div>
           <h2 className="mt-2 text-lg font-semibold leading-tight">{session.title || session.type}</h2>
-          {!session.scheduled && (
+          {session.movedFrom && (
+            <p className="mt-1 text-xs text-muted-foreground">Moved from {formatShortDate(session.movedFrom)}</p>
+          )}
+          {!session.scheduled && !session.extra && (
             <p className="mt-1 text-xs text-muted-foreground">From an earlier version of your plan</p>
           )}
         </div>
@@ -278,11 +444,18 @@ export function SessionCard({ session, exercises = {}, date, editable, onUpdate,
             ) : null}
             <CircleCheck className="size-7 animate-in zoom-in-50 text-primary" aria-label="Done" />
           </span>
-        ) : session.items.length > 0 ? (
-          <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
-            {tickedCount}/{session.items.length}
+        ) : (
+          <span className="-mt-1.5 -mr-2 flex shrink-0 items-center gap-1">
+            {session.items.length > 0 && (
+              <span className="text-sm tabular-nums text-muted-foreground">
+                {tickedCount}/{session.items.length}
+              </span>
+            )}
+            {editable && session.scheduled && !session.change && (
+              <SessionMenu session={session} date={date} today={today} />
+            )}
           </span>
-        ) : null}
+        )}
       </header>
 
       {session.notes && <p className="px-4 pb-2 text-sm text-muted-foreground whitespace-pre-line">{session.notes}</p>}
@@ -331,7 +504,7 @@ export function SessionCard({ session, exercises = {}, date, editable, onUpdate,
                         {summary}
                       </span>
                     )}
-                    {differs && target && (
+                    {differs && target && !session.extra && (
                       <span className="block text-xs text-muted-foreground">target {target}</span>
                     )}
                     {item.notes && <span className="block text-xs text-muted-foreground/80">{item.notes}</span>}
@@ -364,14 +537,18 @@ export function SessionCard({ session, exercises = {}, date, editable, onUpdate,
               <Button variant="outline" onClick={() => setFormOpen(true)} disabled={pending} className="h-12 text-base">
                 <PencilLine className="size-5" aria-hidden /> Edit results
               </Button>
-              <Button
-                variant="ghost"
-                onClick={() => update({ completed: false })}
-                disabled={pending}
-                className="h-12 px-4 text-muted-foreground"
-              >
-                Undo
-              </Button>
+              {session.extra ? (
+                <DeleteExtra session={session} date={date} />
+              ) : (
+                <Button
+                  variant="ghost"
+                  onClick={() => update({ completed: false })}
+                  disabled={pending}
+                  className="h-12 px-4 text-muted-foreground"
+                >
+                  Undo
+                </Button>
+              )}
             </div>
           ) : (
             <Button onClick={() => setFormOpen(true)} disabled={pending} className="h-12 w-full text-base">

@@ -2,6 +2,7 @@ import * as auth from './controllers/auth.controller.js';
 import * as admin from './controllers/admin.controller.js';
 import * as plans from './controllers/plans.controller.js';
 import * as days from './controllers/days.controller.js';
+import * as changes from './controllers/changes.controller.js';
 import * as exercises from './controllers/exercises.controller.js';
 
 /**
@@ -47,6 +48,14 @@ export const routes = [
   { method: 'GET', path: '/today', auth: 'user', handler: days.today },
   { method: 'GET', path: '/days/:date', auth: 'user', params: days.dateParams, handler: days.day },
   { method: 'PUT', path: '/logs/:date/:sessionId', auth: 'user', params: days.logParams, body: days.updateLogSchema, handler: days.updateLog },
+  { method: 'POST', path: '/logs/:date/extra', auth: 'user', params: days.dateParams, body: changes.extraSchema, handler: changes.createExtra },
+  { method: 'DELETE', path: '/logs/:date/:sessionId', auth: 'user', params: days.logParams, handler: changes.deleteExtra },
+  { method: 'PUT', path: '/changes/:date/:sessionId', auth: 'user', params: days.logParams, body: changes.changeSchema, handler: changes.putChange },
+  { method: 'DELETE', path: '/changes/:date/:sessionId', auth: 'user', params: days.logParams, handler: changes.deleteChange },
+  { method: 'POST', path: '/breaks', auth: 'user', body: changes.breakSchema, handler: changes.createBreak },
+  { method: 'POST', path: '/breaks/:id/end', auth: 'user', params: changes.breakParams, handler: changes.endBreak },
+  { method: 'DELETE', path: '/breaks/:id', auth: 'user', params: changes.breakParams, handler: changes.deleteBreak },
+  { method: 'GET', path: '/upcoming', auth: 'user', handler: changes.upcoming },
   { method: 'GET', path: '/history', auth: 'user', query: days.historyQuery, handler: days.history },
   { method: 'GET', path: '/stats', auth: 'user', handler: days.stats },
 

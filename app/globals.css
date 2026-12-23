@@ -13,6 +13,15 @@
   }
 }
 
+/* Diagonal stripes, layered over a background colour: "skipped" days. */
+@utility bg-stripes {
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--muted-foreground) 30%, transparent) 0 1.5px,
+    transparent 1.5px 5px
+  );
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -124,6 +133,27 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+}
+
+/*
+ * Phones: a more compact layout. Text, spacing, buttons and icons are all sized in rem,
+ * so this one value scales everything (100% = the desktop size).
+ */
+@media (width < 48rem) {
+  html {
+    font-size: 87.5%;
+  }
+  /* Keep the smallest text readable. */
+  :root {
+    --text-xs: 0.8125rem;
+    --text-sm: 0.9rem;
+  }
+  /* iOS zooms the page when a focused field is smaller than 16px. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 @layer base {

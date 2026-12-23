@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Dumbbell } from 'lucide-react';
+import { Dumbbell, LogOut } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useMe } from '@/lib/auth';
+import { useLogout, useMe } from '@/lib/auth';
 import { NAV_ITEMS, SECONDARY_NAV_ITEMS, isActive } from '@/components/nav-items';
 
 function NavLink({ href, label, icon: Icon, active }) {
@@ -29,6 +29,7 @@ function NavLink({ href, label, icon: Icon, active }) {
 export function SideNav() {
   const pathname = usePathname();
   const { data: me } = useMe();
+  const logout = useLogout();
   const secondary = SECONDARY_NAV_ITEMS.filter((i) => !i.adminOnly || me?.role === 'admin');
 
   return (
@@ -54,6 +55,17 @@ export function SideNav() {
               <NavLink {...item} active={isActive(pathname, item.href)} />
             </li>
           ))}
+          <li>
+            <button
+              type="button"
+              onClick={() => logout.mutate()}
+              disabled={logout.isPending}
+              className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+            >
+              <LogOut className="size-5" strokeWidth={1.75} aria-hidden />
+              Sign out
+            </button>
+          </li>
         </ul>
       </nav>
     </aside>

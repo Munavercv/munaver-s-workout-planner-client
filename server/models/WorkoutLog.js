@@ -27,6 +27,7 @@ const workoutLogSchema = new mongoose.Schema(
     sessionId: { type: ObjectId, required: true },
     plan: { type: ObjectId, ref: 'Plan', default: null },
     snapshot: { type: mongoose.Schema.Types.Mixed, required: true },
+    extra: { type: Boolean, default: false }, // unplanned workout, not from a plan
     completed: { type: Boolean, default: false },
     completedAt: { type: Date, default: null },
     itemsDone: { type: [ObjectId], default: [] },

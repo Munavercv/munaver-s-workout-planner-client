@@ -1,14 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { CalendarCheck, Coffee, ListChecks } from 'lucide-react';
+import { CalendarCheck, Coffee, ListChecks, Palmtree } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/empty-state';
 import { SessionCard } from '@/components/session-card';
 import { RestDay } from '@/components/rest-day';
-import { useUpdateLog } from '@/lib/queries';
+import { LogExtraButton } from '@/components/extra-workout-sheet';
+import { TodayOverview } from '@/components/weekly-chart';
+import { useDayMutations, useUpdateLog } from '@/lib/queries';
+import { SKIP_REASONS, formatShortDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 export function DaySessionsSkeleton() {
@@ -27,8 +30,53 @@ export function DaySessionsSkeleton() {
   );
 }
 
-/** Renders a day's sessions (Today screen and History day sheet). */
-export function DaySessions({ day, queryKey, compact = false }) {
+/** Shown on every day of a break, with a way out of it. */
+function BreakBanner({ day }) {
+  const { endBreak, removeBreak } = useDayMutations();
+  const { id, from, to, reason } = day.break;
+  const action = day.isToday ? endBreak : removeBreak;
+  return (
+    <section className="flex items-center gap-3 rounded-2xl border bg-muted/50 p-4" aria-label="Break">
+      <Palmtree className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">On a break · {SKIP_REASONS[reason]}</p>
+        <p className="text-sm text-muted-foreground">
+          {formatShortDate(from)} – {formatShortDate(to)}. Your streak is safe.
+        </p>
+      </div>
+      <Button
+        variant="outline"
+        className="h-10 shrink-0"
+        disabled={action.isPending}
+        onClick={() =>
+          action.mutate(id, {
+            onSuccess: () => toast.success(day.isToday ? 'Welcome back!' : 'Break removed'),
+            onError: (e) => toast.error(e.message || 'Could not save'),
+          })
+        }
+      >
+        {day.isToday ? "I'm back" : 'Remove break'}
+      </Button>
+    </section>
+  );
+}
+
+/** A day's sessions (Today screen and History day sheet), plus any break and extra workouts. */
+export function DaySessions(props) {
+  const { day, compact } = props;
+  // A rest day has its own full view, with the same kind of cards.
+  const showOverview = day.isToday && !compact && day.sessions.length > 0;
+  return (
+    <div className="space-y-4">
+      {day.break && <BreakBanner day={day} />}
+      <SessionList {...props} />
+      {day.editable && <LogExtraButton date={day.date} />}
+      {showOverview && <TodayOverview date={day.date} />}
+    </div>
+  );
+}
+
+function SessionList({ day, queryKey, compact = false }) {
   const updateLog = useUpdateLog(queryKey);
 
   if (!day.plan && day.sessions.length === 0) {
@@ -58,7 +106,8 @@ export function DaySessions({ day, queryKey, compact = false }) {
     );
   }
 
-  const allDone = day.sessions.every((s) => s.log?.completed);
+  const toDo = day.sessions.filter((s) => !s.change); // not skipped or moved away
+  const allDone = toDo.length > 0 && toDo.every((s) => s.log?.completed);
 
   return (
     <div className="space-y-4">
@@ -74,6 +123,7 @@ export function DaySessions({ day, queryKey, compact = false }) {
             session={s}
             exercises={day.exercises}
             date={day.date}
+            today={day.today}
             editable={day.editable}
             pending={updateLog.isPending && updateLog.variables?.sessionId === s._id}
             onUpdate={(vars) =>

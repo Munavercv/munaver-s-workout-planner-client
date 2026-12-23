@@ -7,6 +7,7 @@ import {
   cloneDaysWithoutIds,
   normalizeDays,
 } from '../services/plans.js';
+import { archiveSchedule } from '../services/schedule.js';
 import { sanitizeExerciseRefs } from '../services/exercises.js';
 
 const nullableInt = (min, max) => z.number().int().min(min).max(max).nullable().optional();
@@ -25,7 +26,7 @@ const itemSchema = z.object({
   notes: z.string().trim().max(300).optional(),
 });
 
-const sessionSchema = z.object({
+export const sessionSchema = z.object({
   _id: objectId.optional(),
   type: z.string().trim().min(1, 'Session type is required').max(40),
   title: z.string().trim().max(100).optional(),
@@ -84,25 +85,31 @@ export async function updatePlan(req, res) {
   const { name, description, days, isTemplate } = req.body;
   if (name !== undefined) plan.name = name;
   if (description !== undefined) plan.description = description;
-  if (days !== undefined) plan.days = await sanitizeExerciseRefs(req.user, normalizeDays(days));
+  if (days !== undefined) {
+    if (plan.isActive) await archiveSchedule(req.user);
+    plan.days = await sanitizeExerciseRefs(req.user, normalizeDays(days));
+  }
   if (isTemplate !== undefined && req.user.role === 'admin') plan.isTemplate = isTemplate;
   await plan.save();
   res.json({ plan });
 }
 
 export async function deletePlan(req, res) {
-  const result = await Plan.deleteOne({ _id: req.params.id, owner: req.user._id });
-  if (!result.deletedCount) throw new HttpError(404, 'Not found');
+  const plan = await findOwn(req.user, req.params.id);
+  if (plan.isActive) await archiveSchedule(req.user);
+  await plan.deleteOne();
   res.status(204).end(); // logs keep their snapshots, so history survives
 }
 
 export async function activate(req, res) {
-  await findOwn(req.user, req.params.id);
-  res.json({ plan: await activatePlan(req.user, req.params.id) });
+  const plan = await findOwn(req.user, req.params.id);
+  // Already active: keep its original start date.
+  res.json({ plan: plan.isActive ? plan : await activatePlan(req.user, req.params.id) });
 }
 
 export async function deactivate(req, res) {
   const plan = await findOwn(req.user, req.params.id);
+  if (plan.isActive) await archiveSchedule(req.user);
   plan.isActive = false;
   await plan.save();
   res.json({ plan });
