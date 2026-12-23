@@ -137,7 +137,7 @@ function Streak() {
   );
 }
 
-function NextUp({ date }) {
+export function NextUp({ date }) {
   const { data: next, isPending } = useUpcoming();
   if (isPending) return <Skeleton className="h-32 rounded-2xl" />;
   if (!next) return null;
@@ -175,7 +175,7 @@ function NextUp({ date }) {
   );
 }
 
-function Week({ date }) {
+export function Week({ date }) {
   const monday = addDays(date, -((weekdayOf(date) + 6) % 7));
   const { data: days } = useHistory(monday, addDays(monday, 6));
   return (

@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/empty-state';
 import { SessionCard } from '@/components/session-card';
 import { RestDay } from '@/components/rest-day';
 import { LogExtraButton } from '@/components/extra-workout-sheet';
+import { TodayOverview } from '@/components/weekly-chart';
 import { useDayMutations, useUpdateLog } from '@/lib/queries';
 import { SKIP_REASONS, formatShortDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -62,12 +63,15 @@ function BreakBanner({ day }) {
 
 /** A day's sessions (Today screen and History day sheet), plus any break and extra workouts. */
 export function DaySessions(props) {
-  const { day } = props;
+  const { day, compact } = props;
+  // A rest day has its own full view, with the same kind of cards.
+  const showOverview = day.isToday && !compact && day.sessions.length > 0;
   return (
     <div className="space-y-4">
       {day.break && <BreakBanner day={day} />}
       <SessionList {...props} />
       {day.editable && <LogExtraButton date={day.date} />}
+      {showOverview && <TodayOverview date={day.date} />}
     </div>
   );
 }
