@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { setupTestDb, createUser, loginAgent } from './helpers.js';
 import { Plan } from '../server/models/Plan.js';
 import { WorkoutLog } from '../server/models/WorkoutLog.js';
+import { PastSchedule } from '../server/models/PastSchedule.js';
 import { addDays, todayInTz, weekdayOf } from '../server/utils/dates.js';
 
 setupTestDb();
@@ -258,11 +259,120 @@ describe('history & stats', () => {
   it('logs are deleted with the user (admin delete cascade)', async () => {
     const { user, agent, today, sessionIdFor } = await setup();
     await tick(agent, today, sessionIdFor(today));
+    await PastSchedule.create({ user: user._id, until: today });
     await createUser({ email: 'admin@test.dev', role: 'admin' });
     const admin = await loginAgent('admin@test.dev');
 
     expect((await admin.delete(`/api/admin/users/${user.id}`)).status).toBe(204);
     expect(await WorkoutLog.countDocuments({ user: user._id })).toBe(0);
+    expect(await PastSchedule.countDocuments({ user: user._id })).toBe(0);
     expect(await Plan.countDocuments({ owner: user._id })).toBe(0);
+  });
+});
+
+describe('plan changes only count from today', () => {
+  /** Daily plan except 2 days ago's weekday (rest); every planned day of the last 13 is done. */
+  async function setupDone() {
+    const today = todayInTz(TZ);
+    const restWeekday = weekdayOf(addDays(today, -2));
+    const ctx = await setup({ restWeekdays: [restWeekday], activatedDaysAgo: 13 });
+    for (let n = 1; n <= 13; n++) {
+      const date = addDays(today, -n);
+      if (weekdayOf(date) !== restWeekday) await tick(ctx.agent, date, ctx.sessionIdFor(date));
+    }
+    const stats = async () => (await ctx.agent.get('/api/stats')).body.stats;
+    const past = async () =>
+      (await ctx.agent.get(`/api/history?from=${addDays(today, -13)}&to=${addDays(today, -1)}`)).body.days;
+    const before = { stats: await stats(), past: await past() };
+    expect(before.stats).toMatchObject({ currentStreak: 11, longestStreak: 11, completion4w: 100 });
+    const expectPastUnchanged = async () => {
+      expect(await past()).toEqual(before.past);
+      const { currentStreak, longestStreak, completion4w, trackingSince } = before.stats;
+      expect(await stats()).toMatchObject({ currentStreak, longestStreak, completion4w, trackingSince });
+    };
+    const everyDay = (title) => [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, sessions: [session(title)] }));
+    return { ...ctx, restWeekday, everyDay, expectPastUnchanged };
+  }
+
+  it('adding a session does not turn past rest days into missed days', async () => {
+    const { agent, plan, today, restWeekday, expectPastUnchanged } = await setupDone();
+    const days = plan.days.map((d) => (d.weekday === restWeekday ? { ...d, sessions: [session('New')] } : d));
+    const updated = (await agent.put(`/api/plans/${plan.id}`).send({ days })).body.plan;
+    await expectPastUnchanged();
+
+    // The past rest day shows as rest and can't be back-filled with the new session.
+    const restDay = addDays(today, -2);
+    expect((await agent.get(`/api/days/${restDay}`)).body.day.sessions).toEqual([]);
+    expect((await tick(agent, restDay, updated.days[restWeekday].sessions[0]._id)).status).toBe(404);
+
+    // The new session applies the next time that weekday comes around.
+    const next = (await agent.get(`/api/days/${addDays(today, 5)}`)).body.day;
+    expect(next.sessions.map((s) => s.title)).toEqual(['New']);
+  });
+
+  it('removing a session does not hide past misses, which can still be back-filled', async () => {
+    const { agent, plan, today, sessionIdFor } = await setup({ activatedDaysAgo: 5 });
+    const yesterday = addDays(today, -1);
+    const days = plan.days.map((d) => ({ ...d, sessions: d.weekday === weekdayOf(yesterday) ? [] : d.sessions }));
+    await agent.put(`/api/plans/${plan.id}`).send({ days });
+
+    const status = async () =>
+      (await agent.get(`/api/history?from=${yesterday}&to=${yesterday}`)).body.days[0].status;
+    expect(await status()).toBe('missed');
+    expect((await tick(agent, yesterday, sessionIdFor(yesterday))).status).toBe(200);
+    expect(await status()).toBe('done');
+  });
+
+  it('switching, deactivating and deleting plans leave the past alone', async () => {
+    const { agent, plan, everyDay, expectPastUnchanged } = await setupDone();
+    const other = (await agent.post('/api/plans').send({ name: 'Other', days: everyDay('Other') })).body.plan;
+    await agent.post(`/api/plans/${other.id}/activate`);
+    await expectPastUnchanged();
+    await agent.post(`/api/plans/${other.id}/deactivate`);
+    await expectPastUnchanged();
+    await agent.post(`/api/plans/${plan.id}/activate`);
+    await agent.delete(`/api/plans/${plan.id}`);
+    await expectPastUnchanged();
+  });
+
+  it('several edits on one day keep the schedule from before the first', async () => {
+    const { agent, user, plan, everyDay, expectPastUnchanged } = await setupDone();
+    await agent.put(`/api/plans/${plan.id}`).send({ days: everyDay('A') });
+    await agent.put(`/api/plans/${plan.id}`).send({ days: everyDay('B') });
+    await expectPastUnchanged();
+    expect(await PastSchedule.countDocuments({ user: user._id })).toBe(1);
+  });
+
+  it('each past day uses the schedule in force on that date', async () => {
+    const { agent, user, plan, today } = await setup({ activatedDaysAgo: 10 });
+    // Until 5 days ago nothing was planned; from then on, every day.
+    await PastSchedule.create({ user: user._id, until: addDays(today, -5), plan: plan.id, days: [] });
+    await agent.put(`/api/plans/${plan.id}`).send({ days: [] });
+    const { days } = (await agent.get(`/api/history?from=${addDays(today, -7)}&to=${today}`)).body;
+    expect(days.map((d) => d.status)).toEqual(['rest', 'rest', 'missed', 'missed', 'missed', 'missed', 'missed', 'rest']);
+  });
+
+  it('a break without a plan stays a break after activating one again', async () => {
+    const { agent, user, plan, today } = await setup({ activatedDaysAgo: 10 });
+    await agent.post(`/api/plans/${plan.id}/deactivate`);
+    await PastSchedule.updateOne({ user: user._id }, { until: addDays(today, -3) }); // deactivated 3 days ago
+    await agent.post(`/api/plans/${plan.id}/activate`);
+    const { days } = (await agent.get(`/api/history?from=${addDays(today, -5)}&to=${addDays(today, -1)}`)).body;
+    expect(days.map((d) => d.status)).toEqual(['missed', 'missed', 'rest', 'rest', 'rest']);
+  });
+
+  it('activating the active plan again keeps its start date', async () => {
+    const { agent, plan } = await setup({ activatedDaysAgo: 10 });
+    const before = (await agent.get('/api/stats')).body.stats.trackingSince;
+    await agent.post(`/api/plans/${plan.id}/activate`);
+    expect((await agent.get('/api/stats')).body.stats.trackingSince).toBe(before);
+  });
+
+  it("a new user's first plan can still be back-filled", async () => {
+    const { agent, plan, today } = await setup({ activatedDaysAgo: 0 });
+    const days = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, sessions: [session('First')] }));
+    const updated = (await agent.put(`/api/plans/${plan.id}`).send({ days })).body.plan;
+    const yesterday = addDays(today, -1);
+    expect((await tick(agent, yesterday, updated.days[weekdayOf(yesterday)].sessions[0]._id)).status).toBe(200);
   });
 });

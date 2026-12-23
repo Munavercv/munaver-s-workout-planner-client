@@ -68,7 +68,8 @@ All routes are under `/api`. Everything except auth/health needs the session coo
 Key rules:
 - **Dates** are `YYYY-MM-DD` in the user's timezone (set in Settings), so "today" is right wherever they are.
 - **Logs snapshot the session**, so editing or switching plans never rewrites history.
-- **Streaks**: rest days and an unfinished today never break a streak; days before the plan was activated count as "untracked", not missed.
+- **Past days keep their schedule**: when the active plan is edited, switched, deactivated or deleted, the outgoing week is saved (`PastSchedule`). Days before the change are judged, shown and back-filled against what was planned then; the change counts from today.
+- **Streaks**: rest days and an unfinished today never break a streak; days before your first plan was activated count as "untracked", not missed.
 - **Sign-in rate limit**: 20 login/register attempts per IP per 15 minutes, counted in MongoDB so it holds across serverless instances.
 - **Admin** manages accounts and invites, marks plans as templates and exercises as shared. Admins can't read other users' plans or logs.
 

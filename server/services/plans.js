@@ -1,14 +1,5 @@
 import { Plan, emptyWeek } from '../models/Plan.js';
-
-/** The user's active plan (lean) or null. */
-export function getActivePlan(user) {
-  return Plan.findOne({ owner: user._id, isActive: true }).lean();
-}
-
-/** Sessions scheduled for a weekday in a plan. */
-export function sessionsForWeekday(plan, weekday) {
-  return plan?.days?.find((d) => d.weekday === weekday)?.sessions ?? [];
-}
+import { archiveSchedule } from './schedule.js';
 
 /**
  * Always return 7 days ordered Sunday..Saturday, merging whatever the client sent.
@@ -35,6 +26,7 @@ export function cloneDaysWithoutIds(days) {
 
 /** Make `planId` the user's only active plan. */
 export async function activatePlan(user, planId) {
+  await archiveSchedule(user);
   await Plan.updateMany(
     { owner: user._id, isActive: true, _id: { $ne: planId } },
     { $set: { isActive: false } },

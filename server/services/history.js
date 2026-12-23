@@ -1,5 +1,5 @@
 import { WorkoutLog } from '../models/WorkoutLog.js';
-import { getActivePlan, sessionsForWeekday } from './plans.js';
+import { getActivePlan, listPastSchedules, sessionsForWeekday } from './schedule.js';
 import { addDays, dateInTz, eachDay, minDate, todayInTz, weekdayOf } from '../utils/dates.js';
 
 /**
@@ -13,11 +13,19 @@ import { addDays, dateInTz, eachDay, minDate, todayInTz, weekdayOf } from '../ut
  *  untracked before the user started tracking (no plan yet, no logs)
  */
 
-/** First day we hold the user accountable: plan activation or first log, whichever is earlier. */
-async function trackingStart(user, plan) {
+/** First day we hold the user accountable: first plan activation or first log, whichever is earlier. */
+async function trackingStart(user, plan, past) {
   const first = await WorkoutLog.findOne({ user: user._id }).sort({ date: 1 }).select('date').lean();
-  const activated = plan?.activatedAt ? dateInTz(plan.activatedAt, user.timezone) : null;
-  return minDate(activated, first?.date) || null;
+  const activations = [plan, ...past]
+    .filter((p) => p?.activatedAt)
+    .map((p) => dateInTz(p.activatedAt, user.timezone));
+  return minDate(first?.date, ...activations) || null;
+}
+
+/** What day summaries are judged against: the active plan, earlier schedules and the start date. */
+async function loadContext(user) {
+  const [plan, past] = await Promise.all([getActivePlan(user), listPastSchedules(user)]);
+  return { today: todayInTz(user.timezone), plan, past, start: await trackingStart(user, plan, past) };
 }
 
 function statusFor({ date, today, start, planned, completed }) {
@@ -31,9 +39,8 @@ function statusFor({ date, today, start, planned, completed }) {
 
 /** Per-day summaries for [from, to] (inclusive). */
 export async function daySummaries(user, from, to, ctx) {
-  const today = ctx?.today ?? todayInTz(user.timezone);
-  const plan = ctx?.plan !== undefined ? ctx.plan : await getActivePlan(user);
-  const start = ctx?.start !== undefined ? ctx.start : await trackingStart(user, plan);
+  const { today, plan, past, start } = ctx ?? (await loadContext(user));
+  const planOn = (date) => (date < today && past.find((p) => p.until > date)) || plan;
 
   const logs = await WorkoutLog.find({ user: user._id, date: { $gte: from, $lte: to } })
     .select('date sessionId completed')
@@ -46,11 +53,11 @@ export async function daySummaries(user, from, to, ctx) {
 
   return eachDay(from, to).map((date) => {
     const scheduledIds = new Set(
-      sessionsForWeekday(plan, weekdayOf(date)).map((s) => String(s._id)),
+      sessionsForWeekday(planOn(date), weekdayOf(date)).map((s) => String(s._id)),
     );
     const dayLogs = logsByDate.get(date) || [];
     const completedLogs = dayLogs.filter((l) => l.completed);
-    // Completed sessions outside today's schedule (plan changed) still count as planned+done.
+    // Completed sessions outside that day's schedule still count as planned+done.
     const extra = completedLogs.filter((l) => !scheduledIds.has(String(l.sessionId))).length;
     const planned = scheduledIds.size + extra;
     const completed = completedLogs.length;
@@ -60,9 +67,8 @@ export async function daySummaries(user, from, to, ctx) {
 
 /** Streaks, completion rates and totals. Rest days and today-in-progress never break a streak. */
 export async function computeStats(user) {
-  const today = todayInTz(user.timezone);
-  const plan = await getActivePlan(user);
-  const start = await trackingStart(user, plan);
+  const ctx = await loadContext(user);
+  const { today, start } = ctx;
 
   const totalWorkouts = await WorkoutLog.countDocuments({ user: user._id, completed: true });
   if (!start) {
@@ -79,7 +85,7 @@ export async function computeStats(user) {
   }
 
   const from = minDate(start, addDays(today, -83));
-  const days = await daySummaries(user, from, today, { today, plan, start });
+  const days = await daySummaries(user, from, today, ctx);
 
   // Current streak: walk back from today.
   let currentStreak = 0;
@@ -115,7 +121,7 @@ export async function computeStats(user) {
   // This week = Monday..Sunday containing today.
   const monday = addDays(today, -((weekdayOf(today) + 6) % 7));
   const week = days.filter((d) => d.date >= monday);
-  const weekAhead = (await daySummaries(user, addDays(today, 1), addDays(monday, 6), { today, plan, start }));
+  const weekAhead = await daySummaries(user, addDays(today, 1), addDays(monday, 6), ctx);
   const thisWeek = {
     planned: [...week, ...weekAhead].reduce((n, d) => n + d.planned, 0),
     completed: week.reduce((n, d) => n + d.completed, 0),

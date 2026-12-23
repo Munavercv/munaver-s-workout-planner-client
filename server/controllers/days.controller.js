@@ -5,7 +5,7 @@ import { HttpError } from '../http/errors.js';
 import { dateStr } from '../utils/schemas.js';
 import { addDays, todayInTz, weekdayOf } from '../utils/dates.js';
 import { BACKFILL_DAYS, getDay, isFrozen } from '../services/day.js';
-import { getActivePlan, sessionsForWeekday } from '../services/plans.js';
+import { getPlanOn, sessionsForWeekday } from '../services/schedule.js';
 import { computeStats, daySummaries } from '../services/history.js';
 
 export const dateParams = z.object({ date: dateStr });
@@ -59,9 +59,9 @@ export async function updateLog(req, res) {
 
   let log = await WorkoutLog.findOne({ user: req.user._id, date, sessionId });
   if (!log || !isFrozen(log, today)) {
-    // New log, or today's unfinished one: (re)take the snapshot from the current plan,
+    // New log, or today's unfinished one: (re)take the snapshot from that day's plan,
     // so completing it records the version of the session the user actually sees.
-    const plan = await getActivePlan(req.user);
+    const plan = await getPlanOn(req.user, date);
     const session = sessionsForWeekday(plan, weekdayOf(date)).find(
       (s) => String(s._id) === sessionId,
     );

@@ -1,5 +1,5 @@
 import { WorkoutLog } from '../models/WorkoutLog.js';
-import { getActivePlan, sessionsForWeekday } from './plans.js';
+import { getPlanOn, sessionsForWeekday } from './schedule.js';
 import { exerciseIdsInSessions, exerciseMap } from './exercises.js';
 import { todayInTz, weekdayOf, addDays } from '../utils/dates.js';
 
@@ -37,14 +37,14 @@ export const isFrozen = (log, today) => log.completed || log.date !== today;
 
 /**
  * Everything needed to render one calendar day for a user:
- * the scheduled sessions (or the frozen snapshot if already logged), log state,
+ * the sessions scheduled at the time (or the frozen snapshot if already logged), log state,
  * and the referenced exercises (with demo media).
  */
 export async function getDay(user, date) {
   const today = todayInTz(user.timezone);
   const weekday = weekdayOf(date);
   const [plan, logs] = await Promise.all([
-    getActivePlan(user),
+    getPlanOn(user, date),
     WorkoutLog.find({ user: user._id, date }),
   ]);
 
