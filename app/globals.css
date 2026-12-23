@@ -135,6 +135,27 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/*
+ * Phones: a more compact layout. Text, spacing, buttons and icons are all sized in rem,
+ * so this one value scales everything (100% = the desktop size).
+ */
+@media (width < 48rem) {
+  html {
+    font-size: 87.5%;
+  }
+  /* Keep the smallest text readable. */
+  :root {
+    --text-xs: 0.8125rem;
+    --text-sm: 0.9rem;
+  }
+  /* iOS zooms the page when a focused field is smaller than 16px. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

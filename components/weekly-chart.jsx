@@ -75,7 +75,7 @@ function WeeklyChart({ date }) {
               {i === picked && <span className="mb-1 text-sm font-semibold tabular-nums">{w.done}</span>}
               <span
                 className={cn('w-6 max-w-[70%] rounded-t-[4px]', i === picked ? 'bg-primary' : 'bg-primary/70')}
-                style={{ height: `${(w.done / max) * 100}px` }}
+                style={{ height: `${(w.done / max) * 6.25}rem` }}
               />
             </button>
           </li>
