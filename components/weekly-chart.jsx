@@ -1,10 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { Flame } from 'lucide-react';
 import { NextUp, Week } from '@/components/rest-day';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useHistory, useStats } from '@/lib/queries';
+import { useHistory } from '@/lib/queries';
 import { addDays, formatShortDate, weekdayOf } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -36,7 +35,6 @@ function describe({ tracked, done, planned }) {
 function WeeklyChart({ date }) {
   const monday = addDays(date, -((weekdayOf(date) + 6) % 7));
   const { data: days, isError } = useHistory(addDays(monday, -7 * (WEEKS - 1)), addDays(monday, 6));
-  const { data: stats } = useStats();
   const [picked, setPicked] = useState(WEEKS - 1);
 
   if (!days) return isError ? null : <Skeleton className="h-56 rounded-2xl" />;
@@ -51,14 +49,7 @@ function WeeklyChart({ date }) {
 
   return (
     <section className="rounded-2xl border bg-card p-4" aria-label="Sessions done per week">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Sessions per week</h2>
-        {stats?.currentStreak > 0 && (
-          <p className="flex items-center gap-1 text-sm font-medium">
-            <Flame className="size-4 text-primary" aria-hidden /> {stats.currentStreak}-day streak
-          </p>
-        )}
-      </div>
+      <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Sessions per week</h2>
 
       <ol className="mt-3 grid grid-cols-8 border-b" onMouseLeave={reset}>
         {weeks.map((w, i) => (

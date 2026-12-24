@@ -394,6 +394,7 @@ export function SessionCard({ session, exercises = {}, date, today, editable, on
   const actuals = new Map((log?.actuals || []).map((a) => [a.item, a]));
   const [demo, setDemo] = useState(null); // { item, exercise }
   const [formOpen, setFormOpen] = useState(false);
+  const [popped, setPopped] = useState(null); // item just ticked
   const [doAnyway, setDoAnyway] = useState(false); // train during a break
 
   const update = (body) => onUpdate({ date, sessionId: session._id, ...body });
@@ -402,6 +403,7 @@ export function SessionCard({ session, exercises = {}, date, today, editable, on
     if (!editable) return;
     const next = new Set(itemsDone);
     next.has(itemId) ? next.delete(itemId) : next.add(itemId);
+    setPopped(next.has(itemId) ? itemId : null);
     update({ itemsDone: [...next] });
   };
 
@@ -487,6 +489,7 @@ export function SessionCard({ session, exercises = {}, date, today, editable, on
                     className={cn(
                       'flex size-6 shrink-0 items-center justify-center rounded-md border-2 transition-colors',
                       ticked ? 'border-primary bg-primary text-primary-foreground' : 'border-input',
+                      ticked && popped === item._id && 'motion-safe:animate-pop',
                     )}
                     aria-hidden
                   >
@@ -577,12 +580,9 @@ export function SessionCard({ session, exercises = {}, date, today, editable, on
           onSave={(body) => {
             update(body);
             setFormOpen(false);
-            if (!done) {
-              navigator.vibrate?.(30);
-              toast.success('Session done. Nice work!');
-            } else {
-              toast.success('Results saved');
-            }
+            // Finishing a session is announced once it's saved (see DaySessions).
+            if (done) toast.success('Results saved');
+            else navigator.vibrate?.(30);
           }}
         />
       )}

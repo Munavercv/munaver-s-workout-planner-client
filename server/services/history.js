@@ -142,9 +142,10 @@ export async function computeStats(user) {
     return planned ? Math.round((completed / planned) * 100) : null;
   };
 
-  // This week = Monday..Sunday containing today.
+  // This week = Monday..Sunday containing today. Days before tracking started weren't
+  // really planned; counting them would put the first week's goal out of reach.
   const monday = addDays(today, -((weekdayOf(today) + 6) % 7));
-  const week = days.filter((d) => d.date >= monday);
+  const week = days.filter((d) => d.date >= monday && d.status !== 'untracked');
   const weekAhead = await daySummaries(user, addDays(today, 1), addDays(monday, 6), ctx);
   const thisWeek = {
     planned: [...week, ...weekAhead].reduce((n, d) => n + d.planned, 0),

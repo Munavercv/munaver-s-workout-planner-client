@@ -5,6 +5,7 @@ import { CalendarCheck, Coffee, ListChecks, Palmtree } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useCelebrate } from '@/components/celebration';
 import { EmptyState } from '@/components/empty-state';
 import { SessionCard } from '@/components/session-card';
 import { RestDay } from '@/components/rest-day';
@@ -78,6 +79,18 @@ export function DaySessions(props) {
 
 function SessionList({ day, queryKey, compact = false }) {
   const updateLog = useUpdateLog(queryKey);
+  const celebrate = useCelebrate();
+  // A promise rather than mutate callbacks: those are dropped if another tick follows quickly.
+  const update = async (session, vars) => {
+    const finished = vars.completed && !session.log?.completed;
+    try {
+      await updateLog.mutateAsync(vars);
+    } catch (e) {
+      toast.error(e.message || 'Could not save');
+      return;
+    }
+    if (finished) celebrate();
+  };
 
   if (!day.plan && day.sessions.length === 0) {
     return (
@@ -126,9 +139,7 @@ function SessionList({ day, queryKey, compact = false }) {
             today={day.today}
             editable={day.editable}
             pending={updateLog.isPending && updateLog.variables?.sessionId === s._id}
-            onUpdate={(vars) =>
-              updateLog.mutate(vars, { onError: (e) => toast.error(e.message || 'Could not save') })
-            }
+            onUpdate={(vars) => update(s, vars)}
           />
         ))}
       </div>

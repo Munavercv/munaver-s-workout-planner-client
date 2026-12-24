@@ -9,6 +9,7 @@ import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
 import { ChevronRight, Loader2, LogOut, Monitor, Moon, ShieldCheck, Sun, X } from 'lucide-react';
 import { PRESET_SESSION_TYPES } from '@/lib/session-types';
+import { LevelBar } from '@/components/progress-strip';
 import { SessionTypeBadge } from '@/components/session-type-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,6 +17,8 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FormField, fieldClass, applyServerErrors } from '@/components/form-field';
 import { NativeSelect } from '@/components/native-select';
+import { hasProgress } from '@/lib/game';
+import { useStats } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { browserTimezone, useChangePassword, useLogout, useMe, useUpdateMe } from '@/lib/auth';
 
@@ -284,6 +287,7 @@ function ThemePicker() {
 
 export function SettingsView() {
   const { data: user, isLoading } = useMe();
+  const { data: stats } = useStats();
   const logout = useLogout();
 
   if (isLoading || !user) {
@@ -298,19 +302,23 @@ export function SettingsView() {
 
   return (
     <div>
-      <div className="flex items-center gap-3 border-b py-6">
-        <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary">
-          {user.name.charAt(0).toUpperCase()}
+      <div className="space-y-5 border-b py-6">
+        <div className="flex items-center gap-3">
+          <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary">
+            {user.name.charAt(0).toUpperCase()}
+          </div>
+          <div className="min-w-0">
+            <p className="truncate font-medium">{user.name}</p>
+            <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+          </div>
+          {user.role === 'admin' && (
+            <Badge variant="secondary" className="ml-auto">
+              Admin
+            </Badge>
+          )}
         </div>
-        <div className="min-w-0">
-          <p className="truncate font-medium">{user.name}</p>
-          <p className="truncate text-sm text-muted-foreground">{user.email}</p>
-        </div>
-        {user.role === 'admin' && (
-          <Badge variant="secondary" className="ml-auto">
-            Admin
-          </Badge>
-        )}
+        {/* On desktop the sidebar already shows it. */}
+        {hasProgress(stats) && <LevelBar stats={stats} className="md:hidden" />}
       </div>
 
       <Section title="Profile" description="Your name and the timezone your daily plan follows.">

@@ -73,6 +73,8 @@ Key rules:
 - **Skips, moves and breaks** change one date, never the weekly plan. Skipped sessions are left out of streaks and completion %; a moved session counts on its new day (up to 7 days ahead).
 - **Extra workouts** count as workouts and make a rest day "done", but don't make up for a missed planned session or change completion %.
 - **Streaks**: rest days, skipped days and an unfinished today never break a streak; days before your first plan was activated count as "untracked", not missed.
+- **XP and levels**: every finished workout, planned or extra, is 100 XP; going from level L to L+1 takes L+1 workouts. Nothing is stored: it's worked out from the logs (`lib/game.js`), so undoing a workout takes its XP back.
+- **Weekly goal**: the sessions planned from Monday to Sunday, without skipped ones or days before tracking started.
 - **Sign-in rate limit**: 20 login/register attempts per IP per 15 minutes, counted in MongoDB so it holds across serverless instances.
 - **Admin** manages accounts and invites, marks plans as templates and exercises as shared. Admins can't read other users' plans or logs.
 

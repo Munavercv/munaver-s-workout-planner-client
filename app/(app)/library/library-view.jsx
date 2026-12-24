@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Copy, Film, Pencil, PlayCircle, Plus, Search, Trash2, Users } from 'lucide-react';
+import { CircleCheck, Copy, Film, Pencil, PlayCircle, Plus, Search, Trash2, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -210,8 +210,16 @@ export function LibraryView() {
                       </div>
                       <div className="p-3">
                         <p className="line-clamp-2 text-sm font-medium leading-snug">{ex.name}</p>
-                        <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                          {ex.media.length ? `${ex.media.length} demo${ex.media.length > 1 ? 's' : ''}` : 'No demo'}
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                          {ex.timesDone > 0 ? (
+                            <span className="inline-flex items-center gap-1 font-medium text-primary">
+                              <CircleCheck className="size-3.5" aria-hidden /> Done {ex.timesDone}×
+                            </span>
+                          ) : ex.media.length ? (
+                            `${ex.media.length} demo${ex.media.length > 1 ? 's' : ''}`
+                          ) : (
+                            'No demo'
+                          )}
                           {!ex.isOwn && (
                             <Badge variant="secondary" className="h-5 gap-1 px-1.5 text-[10px]">
                               <Users className="size-3" aria-hidden /> Shared

@@ -1,9 +1,10 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Flame, Target, Trophy, CalendarRange } from 'lucide-react';
+import { CalendarRange, ChevronLeft, ChevronRight, Dumbbell, Target, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ProgressStrip } from '@/components/progress-strip';
 import { TopBar } from '@/components/top-bar';
 import { Container } from '@/components/container';
 import { Sheet, SheetContent } from '@/components/sheet';
@@ -19,6 +20,7 @@ import {
   toDateStr,
   weekdayOf,
 } from '@/lib/format';
+import { levelFor } from '@/lib/game';
 import { cn } from '@/lib/utils';
 
 /**
@@ -74,10 +76,10 @@ function Stats() {
   const pct = (v) => (v == null ? '–' : v);
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      <StatTile icon={Flame} label="Current streak" value={s.currentStreak} unit={s.currentStreak === 1 ? 'day' : 'days'} hint="Rest and skipped days don't break it" />
-      <StatTile icon={Trophy} label="Best streak" value={s.longestStreak} unit={s.longestStreak === 1 ? 'day' : 'days'} hint={`${s.totalWorkouts} ${s.totalWorkouts === 1 ? 'workout' : 'workouts'} total`} />
-      <StatTile icon={Target} label="Last 4 weeks" value={pct(s.completion4w)} unit={s.completion4w == null ? '' : '%'} hint={s.completion12w != null ? `12 weeks: ${s.completion12w}%` : 'of planned sessions'} />
-      <StatTile icon={CalendarRange} label="This week" value={`${s.thisWeek.completed}/${s.thisWeek.planned}`} hint="sessions done" />
+      <StatTile icon={Trophy} label="Best streak" value={s.longestStreak} unit={s.longestStreak === 1 ? 'day' : 'days'} hint={s.longestStreak > 0 && s.currentStreak === s.longestStreak ? "You're on it right now" : "Rest and skipped days don't break it"} />
+      <StatTile icon={Dumbbell} label="Workouts" value={s.totalWorkouts} hint={`${levelFor(s.totalWorkouts).xp} XP earned`} />
+      <StatTile icon={Target} label="Last 4 weeks" value={pct(s.completion4w)} unit={s.completion4w == null ? '' : '%'} hint="of planned sessions" />
+      <StatTile icon={CalendarRange} label="Last 12 weeks" value={pct(s.completion12w)} unit={s.completion12w == null ? '' : '%'} hint="of planned sessions" />
     </div>
   );
 }
@@ -244,6 +246,7 @@ export function HistoryView() {
     <>
       <TopBar title="History" subtitle="Your consistency" size="wide" />
       <Container as="main" size="wide" className="space-y-4 pt-2 pb-8">
+        <ProgressStrip />
         <Stats />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <MonthCalendar onPick={setPicked} />

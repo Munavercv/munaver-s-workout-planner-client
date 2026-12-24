@@ -3,7 +3,6 @@
 import {
   BedDouble,
   Droplets,
-  Flame,
   Footprints,
   Leaf,
   Moon,
@@ -16,10 +15,10 @@ import {
 } from 'lucide-react';
 import { SessionTypeBadge } from '@/components/session-type-badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useHistory, useStats, useUpcoming } from '@/lib/queries';
-import { WEEKDAYS, WEEKDAYS_SHORT, addDays, itemSummary, weekdayOf } from '@/lib/format';
+import { WeekDots } from '@/components/week-dots';
+import { useUpcoming } from '@/lib/queries';
+import { WEEKDAYS, addDays, itemSummary, weekdayOf } from '@/lib/format';
 import { repeatsSessionName } from '@/lib/session-items';
-import { cn } from '@/lib/utils';
 
 const HEADLINES = [
   'Recovery is part of the plan',
@@ -48,27 +47,6 @@ function pickFor(dateStr, list, salt = 0) {
   return list[n % list.length];
 }
 
-const STATUS_DOT = {
-  done: 'bg-primary text-primary-foreground',
-  partial: 'bg-primary/25',
-  missed: 'border-2 border-dashed border-muted-foreground/45',
-  pending: 'ring-2 ring-primary ring-inset',
-  rest: 'bg-muted',
-  skipped: 'bg-muted bg-stripes',
-  future: 'border border-border',
-  untracked: 'border border-border',
-};
-const STATUS_LABEL = {
-  done: 'done',
-  partial: 'partly done',
-  missed: 'missed',
-  pending: 'to do',
-  rest: 'rest',
-  skipped: 'skipped',
-  future: 'upcoming',
-  untracked: 'not tracked',
-};
-
 function Hero({ date }) {
   const headline = pickFor(date, HEADLINES, 3);
   return (
@@ -84,7 +62,7 @@ function Hero({ date }) {
       <p className="mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-primary">Rest day</p>
       <h2 className="mt-2 text-balance text-2xl font-semibold tracking-tight md:text-3xl">{headline}</h2>
       <p className="mt-2 max-w-sm text-balance text-sm text-muted-foreground">
-        Nothing planned today. Let your body absorb the work you&apos;ve put in.
+        Nothing planned today. Let your body absorb the work you&apos;ve put in. Rest days never break your streak.
       </p>
       <p className="mt-4 text-xs text-muted-foreground/80 motion-safe:block motion-reduce:hidden">
         Breathe with the circle: in as it grows, out as it shrinks.
@@ -105,34 +83,6 @@ function Tip({ date }) {
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Recovery tip</p>
         <h3 className="mt-0.5 font-semibold">{tip.title}</h3>
         <p className="mt-1 text-sm text-muted-foreground">{tip.text}</p>
-      </div>
-    </section>
-  );
-}
-
-function Streak() {
-  const { data: s } = useStats();
-  if (!s) return <Skeleton className="h-20 rounded-2xl" />;
-  const n = s.currentStreak;
-  return (
-    <section className="flex items-center gap-4 rounded-2xl border bg-card p-4">
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-        <Flame className="size-5" aria-hidden />
-      </span>
-      <div className="min-w-0">
-        {n > 0 ? (
-          <>
-            <h3 className="font-semibold">
-              Your {n}-day streak is safe
-            </h3>
-            <p className="text-sm text-muted-foreground">Rest days never break it. Enjoy the break.</p>
-          </>
-        ) : (
-          <>
-            <h3 className="font-semibold">Fresh start tomorrow</h3>
-            <p className="text-sm text-muted-foreground">Rest up today, then begin a new streak with your next session.</p>
-          </>
-        )}
       </div>
     </section>
   );
@@ -179,37 +129,17 @@ export function NextUp({ date }) {
 }
 
 export function Week({ date }) {
-  const monday = addDays(date, -((weekdayOf(date) + 6) % 7));
-  const { data: days } = useHistory(monday, addDays(monday, 6));
   return (
     <section className="rounded-2xl border bg-card p-4" aria-label="This week">
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">This week</p>
-      <ol className="mt-3 grid grid-cols-7 gap-1.5 text-center">
-        {(days || Array.from({ length: 7 }, (_, i) => ({ date: addDays(monday, i), status: 'future' }))).map((d) => {
-          const isToday = d.date === date;
-          return (
-            <li key={d.date} className="flex flex-col items-center gap-1.5">
-              <span className={cn('text-[11px] font-medium', isToday ? 'text-primary' : 'text-muted-foreground')}>
-                {WEEKDAYS_SHORT[weekdayOf(d.date)].slice(0, 2)}
-              </span>
-              <span
-                className={cn(
-                  'size-7 rounded-full',
-                  STATUS_DOT[d.status],
-                  isToday && 'ring-2 ring-primary ring-offset-2 ring-offset-card',
-                )}
-                title={`${WEEKDAYS[weekdayOf(d.date)]}: ${STATUS_LABEL[d.status]}`}
-                aria-label={`${WEEKDAYS[weekdayOf(d.date)]}: ${STATUS_LABEL[d.status]}${isToday ? ' (today)' : ''}`}
-              />
-            </li>
-          );
-        })}
-      </ol>
+      <div className="mt-3">
+        <WeekDots date={date} />
+      </div>
     </section>
   );
 }
 
-/** Today's screen on a rest day: calm hero, tip, streak reassurance, next workout, week glance. */
+/** Today's screen on a rest day: calm hero, tip, next workout, week glance. */
 export function RestDay({ date }) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start">
@@ -218,7 +148,6 @@ export function RestDay({ date }) {
         <Tip date={date} />
       </div>
       <div className="space-y-4">
-        <Streak />
         <NextUp date={date} />
         <Week date={date} />
       </div>

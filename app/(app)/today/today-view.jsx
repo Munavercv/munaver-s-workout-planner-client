@@ -1,5 +1,7 @@
 'use client';
 
+import { CelebrationProvider } from '@/components/celebration';
+import { ProgressStrip } from '@/components/progress-strip';
 import { TopBar } from '@/components/top-bar';
 import { Container } from '@/components/container';
 import { DaySessions, DaySessionsSkeleton } from '@/components/day-sessions';
@@ -10,7 +12,7 @@ export function TodayView() {
   const { data: day, isLoading, error } = useToday();
 
   return (
-    <>
+    <CelebrationProvider>
       <TopBar
         title="Today"
         subtitle={day ? `${formatLongDate(day.date)}${day.plan ? ` · ${day.plan.name}` : ''}` : ' '}
@@ -22,9 +24,12 @@ export function TodayView() {
         ) : error ? (
           <p className="py-10 text-center text-sm text-destructive">{error.message}</p>
         ) : (
-          <DaySessions day={day} queryKey={keys.today} />
+          <div className="space-y-4">
+            <ProgressStrip />
+            <DaySessions day={day} queryKey={keys.today} />
+          </div>
         )}
       </Container>
-    </>
+    </CelebrationProvider>
   );
 }

@@ -238,6 +238,8 @@ describe('history & stats', () => {
     const { stats } = (await agent.get('/api/stats')).body;
     expect(stats.currentStreak).toBe(0);
     expect(stats.completion4w).toBeNull();
+    // One session a day, from today to Sunday: earlier days of the week don't count.
+    expect(stats.thisWeek).toEqual({ planned: 7 - ((weekdayOf(today) + 6) % 7), completed: 0 });
   });
 
   it('completion rate ignores the unfinished today', async () => {

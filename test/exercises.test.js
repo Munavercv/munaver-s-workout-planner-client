@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { setupTestDb, createUser, loginAgent } from './helpers.js';
+import { todayInTz, weekdayOf } from '../server/utils/dates.js';
 
 setupTestDb();
 
@@ -67,6 +68,27 @@ describe('exercises', () => {
     await a.post('/api/exercises').send({ name: 'Squat (box)' });
     expect((await a.get('/api/exercises?q=BENCH')).body.exercises).toHaveLength(1);
     expect((await a.get('/api/exercises?q=(box')).body.exercises).toHaveLength(1);
+  });
+
+  it('counts the finished workouts an exercise was ticked in, per user', async () => {
+    const { admin, a, b } = await setup();
+    const add = async (name) => (await admin.post('/api/exercises').send({ name, shared: true })).body.exercise.id;
+    const [squat, lunge] = [await add('Squat'), await add('Lunge')];
+    const items = [{ name: 'Squat', exercise: squat }, { name: 'Squat again', exercise: squat }, { name: 'Lunge', exercise: lunge }, { name: 'No link' }];
+    const today = todayInTz('UTC');
+    const days = [{ weekday: weekdayOf(today), sessions: [{ type: 'Strength', items }] }];
+    const session = (await a.post('/api/plans').send({ name: 'P', days })).body.plan.days.find((d) => d.sessions.length).sessions[0];
+    const log = (body) => a.put(`/api/logs/${today}/${session._id}`).send(body);
+    const counts = async (agent) =>
+      Object.fromEntries((await agent.get('/api/exercises')).body.exercises.map((e) => [e.name, e.timesDone]));
+
+    await log({ itemsDone: session.items.slice(0, 2).map((i) => i._id) });
+    expect(await counts(a)).toEqual({ Squat: 0, Lunge: 0 }); // not finished yet
+    await log({ completed: true });
+    expect(await counts(a)).toEqual({ Squat: 1, Lunge: 0 });
+    await a.post(`/api/logs/${today}/extra`).send({ type: 'Strength', items: [{ name: 'Squat', exercise: squat }] });
+    expect(await counts(a)).toEqual({ Squat: 2, Lunge: 0 });
+    expect(await counts(b)).toEqual({ Squat: 0, Lunge: 0 });
   });
 
   it('rejects uploaded videos that are not from Cloudinary or from another user folder', async () => {

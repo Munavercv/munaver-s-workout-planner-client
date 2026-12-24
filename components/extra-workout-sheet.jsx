@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Check, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { useCelebrate } from '@/components/celebration';
 import { Sheet, SheetContent } from '@/components/sheet';
 import { SessionEditor } from '@/components/session-editor';
 import { useDayMutations } from '@/lib/queries';
@@ -12,6 +13,7 @@ import { hasUnnamedItem, itemsToSave } from '@/lib/session-items';
 
 function ExtraWorkoutSheet({ date, onClose }) {
   const { addExtra } = useDayMutations();
+  const celebrate = useCelebrate();
   const [session, setSession] = useState(() => ({ _id: newId(), type: 'Strength', title: '', notes: '', items: [] }));
 
   const save = () => {
@@ -21,8 +23,8 @@ function ExtraWorkoutSheet({ date, onClose }) {
       { date, type: session.type, title: session.title, notes: session.notes, items },
       {
         onSuccess: () => {
-          toast.success('Extra workout logged. Nice work!');
           onClose();
+          celebrate({ extra: true });
         },
         onError: (e) => toast.error(e.message || 'Could not save'),
       },

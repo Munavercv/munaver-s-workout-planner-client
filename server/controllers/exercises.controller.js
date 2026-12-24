@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { Exercise, MEDIA_KINDS } from '../models/Exercise.js';
 import { HttpError } from '../http/errors.js';
 import { parseYouTubeId } from '../utils/youtube.js';
-import { readableExerciseFilter, serializeExercise } from '../services/exercises.js';
+import { readableExerciseFilter, serializeExercise, timesDone } from '../services/exercises.js';
 import {
   destroyVideos,
   isCloudinaryConfigured,
@@ -76,8 +76,13 @@ export async function list(req, res) {
   const { q } = req.validatedQuery;
   const filter = readableExerciseFilter(req.user);
   if (q) filter.name = { $regex: escapeRegex(q), $options: 'i' };
-  const exercises = await Exercise.find(filter).collation({ locale: 'en' }).sort({ name: 1 }).limit(500);
-  res.json({ exercises: exercises.map((ex) => serializeExercise(ex, req.user)) });
+  const [exercises, counts] = await Promise.all([
+    Exercise.find(filter).collation({ locale: 'en' }).sort({ name: 1 }).limit(500),
+    timesDone(req.user),
+  ]);
+  res.json({
+    exercises: exercises.map((ex) => ({ ...serializeExercise(ex, req.user), timesDone: counts.get(ex.id) ?? 0 })),
+  });
 }
 
 export async function get(req, res) {

@@ -36,6 +36,7 @@ import { EmptyState } from '@/components/empty-state';
 import { Sheet, SheetContent } from '@/components/sheet';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { SessionTypeBadge } from '@/components/session-type-badge';
+import { WeekDots } from '@/components/week-dots';
 import { FormField, fieldClass } from '@/components/form-field';
 import {
   useActivatePlan,
@@ -45,9 +46,11 @@ import {
   useDeletePlan,
   useDuplicatePlan,
   usePlans,
+  useStats,
   useTemplates,
 } from '@/lib/queries';
 import { WEEKDAYS_SHORT, WEEK_ORDER, planSummary } from '@/lib/format';
+import { weekGoalReached } from '@/lib/game';
 import { cn } from '@/lib/utils';
 
 const newPlanSchema = z.object({
@@ -110,6 +113,24 @@ function WeekStrip({ plan }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** The active plan's week as it's really going, instead of just its training days. */
+function ActiveWeek({ plan }) {
+  const { data: stats } = useStats();
+  if (!stats) return <WeekStrip plan={plan} />;
+  const { planned, completed } = stats.thisWeek;
+  return (
+    <div>
+      <p className="mb-3 flex items-baseline justify-between gap-3 text-sm">
+        <span className="text-muted-foreground">This week</span>
+        <span className={cn('font-medium', weekGoalReached(stats) && 'text-primary')}>
+          {!planned ? 'Nothing planned' : weekGoalReached(stats) ? 'Goal reached' : `${completed} of ${planned} done`}
+        </span>
+      </p>
+      <WeekDots date={stats.today} />
     </div>
   );
 }
@@ -228,7 +249,7 @@ function PlanCard({ plan, onDelete }) {
       </div>
       {plan.description && <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{plan.description}</p>}
       <div className="mt-4">
-        <WeekStrip plan={plan} />
+        {plan.isActive ? <ActiveWeek plan={plan} /> : <WeekStrip plan={plan} />}
       </div>
     </li>
   );
