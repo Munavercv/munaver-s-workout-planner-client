@@ -22,7 +22,7 @@ function Field({ label, children }) {
   );
 }
 
-const small = 'h-10 px-2 text-base md:text-sm';
+const small = 'h-9 md:h-10 px-2 text-base md:text-sm';
 
 /**
  * One item in a session. Shows as plain data (name + details); tapping it switches
@@ -86,7 +86,7 @@ export function ItemRow({ item, sessionType, exercises, datalistId, single, edit
           value={item.distanceUnit || 'km'}
           onChange={(e) => set({ distanceUnit: e.target.value })}
           aria-label="Distance unit"
-          className="h-10 w-full rounded-lg border border-input bg-transparent px-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+          className="h-9 md:h-10 w-full rounded-lg border border-input bg-transparent px-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
         >
           <option value="km">km</option>
           <option value="mi">mi</option>
@@ -166,7 +166,7 @@ export function ItemRow({ item, sessionType, exercises, datalistId, single, edit
             placeholder="Exercise or activity"
             aria-label="Item name"
             enterKeyHint="next"
-            className={cn('h-11 text-base font-medium md:text-sm', linked && 'pr-9')}
+            className={cn('h-10 md:h-11 text-base font-medium md:text-sm', linked && 'pr-9')}
           />
           {linked?.media?.length > 0 && (
             <PlayCircle className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-primary" aria-label="Demo linked" />
@@ -193,7 +193,7 @@ export function ItemRow({ item, sessionType, exercises, datalistId, single, edit
                 value={item.exercise || ''}
                 onChange={(e) => set({ exercise: e.target.value || null })}
                 aria-label="Linked demo"
-                className="h-10 w-full rounded-lg border border-input bg-transparent px-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+                className="h-9 md:h-10 w-full rounded-lg border border-input bg-transparent px-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
               >
                 <option value="">None</option>
                 {exercises.map((ex) => (

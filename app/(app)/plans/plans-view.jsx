@@ -85,7 +85,7 @@ function NewPlanSheet({ open, onOpenChange }) {
           <FormField id="plan-desc" label="Description (optional)">
             <Textarea id="plan-desc" rows={3} className="text-base md:text-sm" {...register('description')} />
           </FormField>
-          <Button type="submit" form="new-plan" className="h-11 w-full" disabled={createPlan.isPending}>
+          <Button type="submit" form="new-plan" className="h-10 md:h-11 w-full" disabled={createPlan.isPending}>
             {createPlan.isPending && <Loader2 className="animate-spin" aria-hidden />}
             Create and edit
           </Button>

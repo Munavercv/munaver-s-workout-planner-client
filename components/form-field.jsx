@@ -18,9 +18,9 @@ export function FormField({ id, label, error, hint, className, children }) {
   );
 }
 
-/** Shared sizing for touch-friendly inputs and buttons (44px tall). */
-export const fieldClass = 'h-11 text-base md:text-sm';
-export const buttonClass = 'h-11 w-full text-base md:text-sm';
+/** Shared sizing for touch-friendly inputs and buttons (44px tall, less on phones). */
+export const fieldClass = 'h-10 md:h-11 text-base md:text-sm';
+export const buttonClass = 'h-10 md:h-11 w-full text-base md:text-sm';
 
 /** Apply server-side Zod `details` ([{path, message}]) onto react-hook-form fields. */
 export function applyServerErrors(error, setError) {

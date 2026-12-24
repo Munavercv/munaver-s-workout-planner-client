@@ -24,7 +24,7 @@ export function MoveSheet({ open, onOpenChange, session, date, today, pending, o
             <Button
               key={d}
               variant="outline"
-              className="h-12 justify-start px-4 text-base md:text-sm"
+              className="h-10 md:h-12 justify-start px-4 text-base md:text-sm"
               disabled={pending}
               onClick={() => onMove(d)}
             >

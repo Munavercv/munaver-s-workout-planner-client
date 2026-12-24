@@ -36,7 +36,7 @@ function ExtraWorkoutSheet({ date, onClose }) {
         description="Something you did that wasn't planned. Adding exercises is optional."
         size="lg"
         footer={
-          <Button className="h-12 w-full text-base" disabled={addExtra.isPending} onClick={save}>
+          <Button className="h-11 md:h-12 w-full text-base" disabled={addExtra.isPending} onClick={save}>
             <Check className="size-5" aria-hidden /> Save workout
           </Button>
         }

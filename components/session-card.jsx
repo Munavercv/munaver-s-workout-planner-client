@@ -25,7 +25,7 @@ import { resultFields, targetMetrics, withActual } from '@/lib/metrics';
 import { repeatsSessionName } from '@/lib/session-items';
 import { cn } from '@/lib/utils';
 
-const small = 'h-10 px-2 text-base md:text-sm';
+const small = 'h-9 md:h-10 px-2 text-base md:text-sm';
 
 function Field({ label, children }) {
   return (
@@ -102,7 +102,7 @@ function ResultRow({ item, sessionType, row, onChange }) {
             value={row.distanceUnit || 'km'}
             onChange={(e) => set({ distanceUnit: e.target.value })}
             aria-label={`${item.name} distance unit`}
-            className="h-10 shrink-0 rounded-lg border border-input bg-transparent px-1.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+            className="h-9 md:h-10 shrink-0 rounded-lg border border-input bg-transparent px-1.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
           >
             <option value="km">km</option>
             <option value="mi">mi</option>
@@ -187,7 +187,7 @@ function CompleteSheet({ open, onOpenChange, session, log, onSave, pending }) {
         title={done ? 'Edit results' : 'How did it go?'}
         description={session.items.length ? 'Prefilled with the planned targets. Change anything that went differently.' : undefined}
         footer={
-          <Button className="h-12 w-full text-base" disabled={pending} onClick={save}>
+          <Button className="h-11 md:h-12 w-full text-base" disabled={pending} onClick={save}>
             <Check className="size-5" aria-hidden /> {done ? 'Save results' : 'Complete session'}
           </Button>
         }
