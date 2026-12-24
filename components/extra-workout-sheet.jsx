@@ -6,16 +6,16 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent } from '@/components/sheet';
 import { SessionEditor } from '@/components/session-editor';
-import { hasUnnamedItem, withoutBlankItems } from '@/components/item-row';
 import { useDayMutations } from '@/lib/queries';
 import { newId } from '@/lib/ids';
+import { hasUnnamedItem, itemsToSave } from '@/lib/session-items';
 
 function ExtraWorkoutSheet({ date, onClose }) {
   const { addExtra } = useDayMutations();
   const [session, setSession] = useState(() => ({ _id: newId(), type: 'Strength', title: '', notes: '', items: [] }));
 
   const save = () => {
-    const items = withoutBlankItems(session.items);
+    const items = itemsToSave(session);
     if (hasUnnamedItem(items)) return toast.error('An item has numbers but no name. Give it a name or remove it.');
     addExtra.mutate(
       { date, type: session.type, title: session.title, notes: session.notes, items },

@@ -24,24 +24,16 @@ function Field({ label, children }) {
 
 const small = 'h-10 px-2 text-base md:text-sm';
 
-/** True when a row has nothing filled in (safe to drop). */
-export const isBlankItem = (i) =>
-  !i.name?.trim() && i.sets == null && !i.reps && !i.weight && i.durationSec == null &&
-  i.distance == null && i.restSec == null && !i.notes && !i.exercise;
-
-/** Before saving: drop empty rows (e.g. left over from pressing Enter)… */
-export const withoutBlankItems = (items) => items.filter((i) => !isBlankItem(i));
-/** …and check that the rest have a name. */
-export const hasUnnamedItem = (items) => items.some((i) => !i.name?.trim());
-
 /**
  * One item in a session. Shows as plain data (name + details); tapping it switches
- * that row to inline form fields until "Done".
+ * that row to inline form fields until "Done". With `single` (a run, ride…) there's
+ * nothing to name, reorder or remove: just the fields, always open.
  */
-export function ItemRow({ item, sessionType, exercises, datalistId, editing, onEdit, onDone, onChange, onRemove, onEnter }) {
+export function ItemRow({ item, sessionType, exercises, datalistId, single, editing: isOpen, onEdit, onDone, onChange, onRemove, onEnter }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: item._id });
   const nameRef = useRef(null);
+  const editing = single || isOpen;
   const [more, setMore] = useState(false);
 
   useEffect(() => {
@@ -115,10 +107,11 @@ export function ItemRow({ item, sessionType, exercises, datalistId, editing, onE
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
         'bg-card',
-        editing ? 'my-1 rounded-xl bg-muted/40 py-2.5 ring-1 ring-primary/30' : 'py-1',
+        single ? 'py-3' : editing ? 'my-1 rounded-xl bg-muted/40 py-2.5 ring-1 ring-primary/30' : 'py-1',
         isDragging && 'relative z-10 rounded-lg shadow-lg',
       )}
     >
+      {!single && (
       <div className="flex items-center gap-1">
         <button
           type="button"
@@ -181,9 +174,10 @@ export function ItemRow({ item, sessionType, exercises, datalistId, editing, onE
         </div>
         )}
       </div>
+      )}
 
       {editing && (
-      <div className="mt-2 px-2 sm:pl-11">
+      <div className={cn('px-2', !single && 'mt-2 sm:pl-11')}>
         <div onKeyDown={(e) => e.key === 'Escape' && onDone()}>
         <div className={cn('grid gap-2', shown.length > 4 ? 'grid-cols-4 sm:grid-cols-7' : 'grid-cols-4')}>
           {shown.map((f) => fields[f])}
@@ -225,6 +219,7 @@ export function ItemRow({ item, sessionType, exercises, datalistId, editing, onE
             {more ? 'Fewer options' : 'More options'}
             <ChevronDown className={cn('size-3.5 transition-transform', more && 'rotate-180')} aria-hidden />
           </button>
+          {!single && (
           <div className="ml-auto flex items-center gap-1">
             <Button
               type="button"
@@ -240,6 +235,7 @@ export function ItemRow({ item, sessionType, exercises, datalistId, editing, onE
               <Check className="size-4" aria-hidden /> Done
             </Button>
           </div>
+          )}
         </div>
       </div>
       )}

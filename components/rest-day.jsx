@@ -18,6 +18,7 @@ import { SessionTypeBadge } from '@/components/session-type-badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHistory, useStats, useUpcoming } from '@/lib/queries';
 import { WEEKDAYS, WEEKDAYS_SHORT, addDays, itemSummary, weekdayOf } from '@/lib/format';
+import { repeatsSessionName } from '@/lib/session-items';
 import { cn } from '@/lib/utils';
 
 const HEADLINES = [
@@ -155,14 +156,16 @@ export function NextUp({ date }) {
             </div>
             {s.items.length > 0 && (
               <ul className="mt-2 space-y-1 text-sm">
-                {s.items.slice(0, 4).map((item) => (
-                  <li key={item._id} className="flex gap-2">
-                    <span className="truncate">{item.name}</span>
-                    {itemSummary(item) && (
-                      <span className="shrink-0 text-muted-foreground">· {itemSummary(item)}</span>
-                    )}
-                  </li>
-                ))}
+                {s.items.slice(0, 4).map((item) => {
+                  const summary = itemSummary(item);
+                  const numbersOnly = !!summary && repeatsSessionName(s, item);
+                  return (
+                    <li key={item._id} className="flex gap-2">
+                      <span className="truncate">{numbersOnly ? summary : item.name}</span>
+                      {summary && !numbersOnly && <span className="shrink-0 text-muted-foreground">· {summary}</span>}
+                    </li>
+                  );
+                })}
                 {s.items.length > 4 && (
                   <li className="text-muted-foreground">+{s.items.length - 4} more</li>
                 )}

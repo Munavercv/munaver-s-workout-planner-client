@@ -22,6 +22,7 @@ import { ExerciseSheet } from '@/components/exercise-sheet';
 import { SKIP_REASONS, addDays, formatShortDate, itemSummary } from '@/lib/format';
 import { useDayMutations } from '@/lib/queries';
 import { resultFields, targetMetrics, withActual } from '@/lib/metrics';
+import { repeatsSessionName } from '@/lib/session-items';
 import { cn } from '@/lib/utils';
 
 const small = 'h-10 px-2 text-base md:text-sm';
@@ -470,6 +471,8 @@ export function SessionCard({ session, exercises = {}, date, today, editable, on
             const actual = done && ticked && actuals.has(item._id) ? itemSummary(withActual(item, actuals.get(item._id))) : null;
             // After completion show what was actually done; keep the target visible when it differs.
             const summary = actual ?? target;
+            // A run named by its session: show its numbers instead of the same name twice.
+            const numbersOnly = !!summary && repeatsSessionName(session, item);
             const differs = actual != null && actual !== target;
             return (
               <li key={item._id} className="flex items-center gap-1">
@@ -497,9 +500,9 @@ export function SessionCard({ session, exercises = {}, date, today, editable, on
                         done && !ticked && 'text-muted-foreground',
                       )}
                     >
-                      {item.name}
+                      {numbersOnly ? summary : item.name}
                     </span>
-                    {summary && (
+                    {summary && !numbersOnly && (
                       <span className={cn('block text-sm', differs ? 'font-medium text-foreground' : 'text-muted-foreground')}>
                         {summary}
                       </span>

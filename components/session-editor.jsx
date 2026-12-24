@@ -35,7 +35,9 @@ import { sessionTypeIcon, allSessionTypes } from '@/lib/session-types';
 import { newId } from '@/lib/ids';
 import { useMe, useUpdateMe } from '@/lib/auth';
 import { useExercises } from '@/lib/queries';
-import { ItemRow, isBlankItem } from './item-row';
+import { isCardio } from '@/lib/metrics';
+import { clearRepeatedName, isBlankItem, isSingleActivity, sessionName } from '@/lib/session-items';
+import { ItemRow } from './item-row';
 
 const CUSTOM = '__custom__';
 
@@ -100,6 +102,8 @@ export function SessionEditor({ session, index, count, onChange, onAction }) {
   const types = allSessionTypes(me?.customSessionTypes);
   if (session.type && !types.some((t) => t.toLowerCase() === session.type.toLowerCase())) types.push(session.type);
   const Icon = sessionTypeIcon(session.type);
+  const cardio = isCardio(session.type);
+  const single = isSingleActivity(session);
   const datalistId = `exercise-names-${session._id}`;
 
   const sensors = useSensors(
@@ -109,6 +113,13 @@ export function SessionEditor({ session, index, count, onChange, onAction }) {
   );
 
   const set = (patch) => onChange({ ...session, ...patch });
+
+  const setType = (type) => {
+    const items = isCardio(type) && !session.items.length ? [blankItem()] : session.items;
+    // Its item needs a name now: open it so the name field shows.
+    if (single && !isCardio(type)) setEditingId(items[0]._id);
+    onChange(clearRepeatedName({ ...session, type, items }));
+  };
 
   const onDragEnd = ({ active, over }) => {
     if (!over || active.id === over.id) return;
@@ -124,14 +135,17 @@ export function SessionEditor({ session, index, count, onChange, onAction }) {
   /** Close the open row (or switch to another one); an empty row disappears. */
   const editItem = (id) => {
     const cleaned = withoutEmptyEditing(session.items);
-    if (cleaned.length !== session.items.length) set({ items: cleaned });
+    if (cleaned.length !== session.items.length) onChange(clearRepeatedName({ ...session, items: cleaned }));
     setEditingId(id);
   };
 
   /** Add a blank row (after `afterId`, or at the end) and open it for editing. */
   const addItem = (afterId) => {
     const item = blankItem();
-    const items = withoutEmptyEditing(session.items);
+    // A single activity becomes the first of several parts, so it needs its own name.
+    const items = single
+      ? [{ ...session.items[0], name: sessionName(session) }]
+      : withoutEmptyEditing(session.items);
     const at = afterId ? items.findIndex((i) => i._id === afterId) + 1 : items.length;
     items.splice(at || items.length, 0, item);
     set({ items });
@@ -139,13 +153,13 @@ export function SessionEditor({ session, index, count, onChange, onAction }) {
   };
   const updateItem = (next) => set({ items: session.items.map((i) => (i._id === next._id ? next : i)) });
   const removeItem = (id) => {
-    set({ items: session.items.filter((i) => i._id !== id) });
+    onChange(clearRepeatedName({ ...session, items: session.items.filter((i) => i._id !== id) }));
     if (id === editingId) setEditingId(null);
   };
 
   const addCustomType = (type) => {
     const existing = me?.customSessionTypes || [];
-    set({ type });
+    setType(type);
     setCustomOpen(false);
     if (!allSessionTypes(existing).some((t) => t.toLowerCase() === type.toLowerCase())) {
       updateMe.mutate(
@@ -165,7 +179,7 @@ export function SessionEditor({ session, index, count, onChange, onAction }) {
           <NativeSelect
             aria-label="Session type"
             value={session.type}
-            onChange={(e) => (e.target.value === CUSTOM ? setCustomOpen(true) : set({ type: e.target.value }))}
+            onChange={(e) => (e.target.value === CUSTOM ? setCustomOpen(true) : setType(e.target.value))}
           >
             {types.map((t) => (
               <option key={t} value={t}>
@@ -207,7 +221,7 @@ export function SessionEditor({ session, index, count, onChange, onAction }) {
           value={session.title}
           maxLength={100}
           onChange={(e) => set({ title: e.target.value })}
-          placeholder={`Title, e.g. ${session.type === 'Running' ? 'Easy 5K' : 'Upper body'}`}
+          placeholder={`Title, e.g. ${session.type === 'Running' ? 'Easy 5K' : cardio ? `Morning ${session.type.toLowerCase()}` : 'Upper body'}`}
           className={`${fieldClass} font-medium`}
         />
         {showNotes ? (
@@ -238,6 +252,7 @@ export function SessionEditor({ session, index, count, onChange, onAction }) {
                   sessionType={session.type}
                   exercises={exercises}
                   datalistId={datalistId}
+                  single={single}
                   editing={item._id === editingId}
                   onEdit={() => editItem(item._id)}
                   onDone={() => editItem(null)}
@@ -260,7 +275,7 @@ export function SessionEditor({ session, index, count, onChange, onAction }) {
 
       <div className="border-t p-2">
         <Button variant="ghost" className="h-11 w-full text-primary hover:text-primary" onClick={() => addItem()}>
-          <Plus aria-hidden /> Add item
+          <Plus aria-hidden /> {!cardio ? 'Add item' : session.items.length ? 'Add another part' : 'Add time and distance'}
         </Button>
       </div>
 

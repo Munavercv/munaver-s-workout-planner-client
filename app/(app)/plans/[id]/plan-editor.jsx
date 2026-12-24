@@ -25,9 +25,9 @@ import { useMe } from '@/lib/auth';
 import { useActivatePlan, usePlan, useSavePlan } from '@/lib/queries';
 import { WEEKDAYS, WEEKDAYS_SHORT, WEEK_ORDER } from '@/lib/format';
 import { newId } from '@/lib/ids';
+import { hasUnnamedItem, itemsToSave, toEditable } from '@/lib/session-items';
 import { cn } from '@/lib/utils';
 import { SessionEditor, blankItem } from '@/components/session-editor';
-import { hasUnnamedItem, withoutBlankItems } from '@/components/item-row';
 import { CopyDaySheet } from './copy-day-sheet';
 
 const ITEM_FIELDS = ['_id', 'exercise', 'name', 'sets', 'reps', 'weight', 'durationSec', 'distance', 'distanceUnit', 'restSec', 'notes'];
@@ -39,7 +39,7 @@ function toDraft(plan) {
     const day = plan.days.find((d) => d.weekday === weekday);
     return {
       weekday,
-      sessions: (day?.sessions || []).map((s) => ({
+      sessions: (day?.sessions || []).map((s) => toEditable({
         _id: s._id,
         type: s.type,
         title: s.title || '',
@@ -209,7 +209,7 @@ export function PlanEditor({ id }) {
     }
     const days = draft.days.map((d) => ({
       ...d,
-      sessions: d.sessions.map((s) => ({ ...s, items: withoutBlankItems(s.items) })),
+      sessions: d.sessions.map((s) => ({ ...s, items: itemsToSave(s) })),
     }));
     if (days.some((d) => d.sessions.some((s) => hasUnnamedItem(s.items)))) return toast.error('An item has numbers but no name. Give it a name or remove it.');
 
