@@ -8,9 +8,8 @@ import { BulkImportSheet } from '@/components/bulk-import-sheet';
 import { ProgressStrip } from '@/components/progress-strip';
 import { TopBar } from '@/components/top-bar';
 import { Container } from '@/components/container';
-import { Sheet, SheetContent } from '@/components/sheet';
-import { DaySessions, DaySessionsSkeleton } from '@/components/day-sessions';
-import { keys, useDay, useHistory, useStats } from '@/lib/queries';
+import { DaySheet } from '@/components/day-sheet';
+import { useHistory, useStats } from '@/lib/queries';
 import {
   WEEKDAYS_SHORT,
   WEEK_ORDER,
@@ -221,23 +220,6 @@ function Heatmap({ onPick }) {
         </p>
       )}
     </section>
-  );
-}
-
-function DaySheet({ date, onOpenChange }) {
-  const { data: day, isLoading } = useDay(date);
-  return (
-    <Sheet open={!!date} onOpenChange={onOpenChange}>
-      {date && (
-        <SheetContent
-          title={formatLongDate(date)}
-          description={day?.editable && !day?.isToday ? 'Forgot to tick? You can still log it.' : undefined}
-          size="lg"
-        >
-          {isLoading || !day ? <DaySessionsSkeleton /> : <DaySessions day={day} queryKey={keys.day(date)} compact />}
-        </SheetContent>
-      )}
-    </Sheet>
   );
 }
 

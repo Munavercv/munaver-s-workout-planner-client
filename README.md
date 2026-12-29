@@ -49,6 +49,7 @@ npm run dev            # http://localhost:3000
 | `/plans`, `/plans/[id]` | Your plans (one active), weekly editor: sessions per day, items with sets/reps/weight/time/distance/rest, drag to reorder, copy a day, templates |
 | `/library` | Exercise demos: YouTube links, uploaded videos (Cloudinary), other links, form cues; admin can share |
 | `/history` | Streak and completion stats, month calendar, 12-week heatmap; tap a day to see or back-fill it |
+| `/calendar` | Training totals for a week, month or year against the one before: workouts, time, distance, elevation, calories; filter by sport and planned/extra; calendar, chart and breakdown by sport |
 | `/settings` | Name, timezone, custom session types, password, theme, sign out |
 | `/admin` | (admin) Invite codes/links, activate/deactivate/promote/delete users |
 | `/login`, `/register` | Sign in; register with an invite code (`/register?code=XXXX-XXXX` prefills it) |
@@ -77,7 +78,7 @@ All routes are under `/api`. Everything except auth/health needs the session coo
 | Plans | `GET/POST /plans` · `GET/PUT/DELETE /plans/:id` · `POST /plans/:id/activate\|deactivate\|duplicate` · `GET /plans/templates` · `POST /plans/templates/:id/copy` |
 | Days | `GET /today` · `GET /days/:date` · `PUT /logs/:date/:sessionId` (tick, items done, actual results per item, imported activity, notes, rating) |
 | One-off changes | `PUT/DELETE /changes/:date/:sessionId` (skip or move one session) · `POST /breaks` · `POST /breaks/:id/end` · `DELETE /breaks/:id` · `POST /logs/:date/extra` · `DELETE /logs/:date/:sessionId` (extras only) · `GET /upcoming` · `POST /imports/preview` (suggests where each imported activity goes; saves nothing) |
-| History | `GET /history?from&to` (per-day status) · `GET /stats` (streaks, completion %) |
+| History | `GET /history?from&to` (per-day status) · `GET /stats` (streaks, completion %) · `GET /analytics?from&to` (finished workouts as numbers; the Calendar page adds them up) |
 | Library | `GET/POST /exercises` · `GET/PUT/DELETE /exercises/:id` · `POST /exercises/:id/copy` · `GET /media/config` · `POST /media/sign` |
 | Admin | `GET /admin/users` · `PATCH/DELETE /admin/users/:id` · `GET/POST /admin/invites` · `DELETE /admin/invites/:id` |
 
@@ -86,6 +87,7 @@ Key rules:
 - **Logs snapshot the session**, so editing or switching plans never rewrites history.
 - **Past days keep their schedule**: when the active plan is edited, switched, deactivated or deleted, the outgoing week is saved (`PastSchedule`). Days before the change are judged, shown and back-filled against what was planned then; the change counts from today.
 - **Skips, moves and breaks** change one date, never the weekly plan. Skipped sessions are left out of streaks and completion %; a moved session counts on its new day (up to 7 days ahead).
+- **Calendar totals** use the imported activity's numbers, or else the recorded results (× sets); plan targets never count. Elevation and calories only come from imports.
 - **Extra workouts** count as workouts and make a rest day "done", but don't make up for a missed planned session or change completion %.
 - **Streaks**: rest days, skipped days and an unfinished today never break a streak; days before your first plan was activated count as "untracked", not missed.
 - **XP and levels**: every finished workout, planned or extra, is 100 XP; going from level L to L+1 takes L+1 workouts. Nothing is stored: it's worked out from the logs (`lib/game.js`), so undoing a workout takes its XP back.

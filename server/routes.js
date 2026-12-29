@@ -59,6 +59,7 @@ export const routes = [
   { method: 'POST', path: '/imports/preview', auth: 'user', body: imports.previewSchema, handler: imports.preview },
   { method: 'GET', path: '/upcoming', auth: 'user', handler: changes.upcoming },
   { method: 'GET', path: '/history', auth: 'user', query: days.historyQuery, handler: days.history },
+  { method: 'GET', path: '/analytics', auth: 'user', query: days.historyQuery, handler: days.analytics },
   { method: 'GET', path: '/stats', auth: 'user', handler: days.stats },
 
   // Exercise library + media

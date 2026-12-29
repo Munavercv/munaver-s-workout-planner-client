@@ -3,7 +3,8 @@ import { ACTIVITY_LIMITS } from '../../lib/metrics.js';
 import { isDateStr } from './dates.js';
 
 export const objectId = z.string().regex(/^[a-f0-9]{24}$/i, 'Invalid id');
-export const dateStr = z.string().refine(isDateStr, 'Use YYYY-MM-DD');
+// `abort`: checks that compare dates don't run on one that isn't valid.
+export const dateStr = z.string().refine(isDateStr, { message: 'Use YYYY-MM-DD', abort: true });
 
 const upTo = (max) => z.number().min(0).max(max).nullable().optional();
 

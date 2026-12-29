@@ -8,6 +8,7 @@ import { BACKFILL_DAYS, getDay, isFrozen } from '../services/day.js';
 import { getPlanOn, sessionsForWeekday } from '../services/schedule.js';
 import { loadChanges, occurrencesOn } from '../services/occurrences.js';
 import { computeStats, daySummaries } from '../services/history.js';
+import { workoutsBetween } from '../services/analytics.js';
 
 export const dateParams = z.object({ date: dateStr });
 export const logParams = z.object({
@@ -111,6 +112,11 @@ export async function updateLog(req, res) {
 export async function history(req, res) {
   const { from, to } = req.validatedQuery;
   res.json({ days: await daySummaries(req.user, from, to) });
+}
+
+export async function analytics(req, res) {
+  const { from, to } = req.validatedQuery;
+  res.json(await workoutsBetween(req.user, from, to));
 }
 
 export async function stats(req, res) {
