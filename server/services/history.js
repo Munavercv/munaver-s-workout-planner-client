@@ -16,7 +16,7 @@ import { addDays, dateInTz, eachDay, minDate, todayInTz, weekdayOf } from '../ut
  */
 
 /** First day we hold the user accountable: first plan activation or first log, whichever is earlier. */
-async function trackingStart(user, plan, past) {
+export async function trackingStart(user, plan, past) {
   const firstLog = (extra) =>
     WorkoutLog.findOne({ user: user._id, extra: extra || { $ne: true } })
       .sort({ date: 1 })

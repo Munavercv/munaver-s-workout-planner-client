@@ -9,7 +9,7 @@ export const BACKFILL_DAYS = 365;
 
 const plain = (obj) => JSON.parse(JSON.stringify(obj));
 
-function serializeLog(log) {
+export function serializeLog(log) {
   if (!log) return null;
   return {
     completed: log.completed,

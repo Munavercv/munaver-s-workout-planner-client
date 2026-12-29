@@ -61,6 +61,11 @@ npm run dev            # http://localhost:3000
 | Strava | Open the activity → ••• → *Export Original* (often FIT, the most complete) or *Export GPX*. For TCX, add `/export_tcx` to the activity's address |
 | Komoot | Open the completed tour → *Download GPX* (its region must be unlocked) |
 
+**Many at once:** History → "Import past activities" takes several files, or the ZIP from Strava's account download (Strava website → Settings → My Account → *Download or Delete Your Account* → request your archive; you don't have to delete anything). You check a list before anything is saved:
+- An activity goes to that day's unfinished session of the same sport, otherwise it becomes an extra workout. You can change either.
+- Activities you already imported are skipped, so importing the same files again is safe.
+- Like logging by hand, it goes back one year. Days before tracking started only get extra workouts, so they can't create missed days.
+
 GPX has no calories, so type them in. Its moving time and elevation are worked out from the track and can differ slightly from what the app shows.
 
 ## API overview
@@ -71,7 +76,7 @@ All routes are under `/api`. Everything except auth/health needs the session coo
 | Auth | `POST /auth/register` (invite code) · `POST /auth/login` · `POST /auth/logout` · `GET/PATCH /auth/me` · `POST /auth/me/password` |
 | Plans | `GET/POST /plans` · `GET/PUT/DELETE /plans/:id` · `POST /plans/:id/activate\|deactivate\|duplicate` · `GET /plans/templates` · `POST /plans/templates/:id/copy` |
 | Days | `GET /today` · `GET /days/:date` · `PUT /logs/:date/:sessionId` (tick, items done, actual results per item, imported activity, notes, rating) |
-| One-off changes | `PUT/DELETE /changes/:date/:sessionId` (skip or move one session) · `POST /breaks` · `POST /breaks/:id/end` · `DELETE /breaks/:id` · `POST /logs/:date/extra` · `DELETE /logs/:date/:sessionId` (extras only) · `GET /upcoming` |
+| One-off changes | `PUT/DELETE /changes/:date/:sessionId` (skip or move one session) · `POST /breaks` · `POST /breaks/:id/end` · `DELETE /breaks/:id` · `POST /logs/:date/extra` · `DELETE /logs/:date/:sessionId` (extras only) · `GET /upcoming` · `POST /imports/preview` (suggests where each imported activity goes; saves nothing) |
 | History | `GET /history?from&to` (per-day status) · `GET /stats` (streaks, completion %) |
 | Library | `GET/POST /exercises` · `GET/PUT/DELETE /exercises/:id` · `POST /exercises/:id/copy` · `GET /media/config` · `POST /media/sign` |
 | Admin | `GET /admin/users` · `PATCH/DELETE /admin/users/:id` · `GET/POST /admin/invites` · `DELETE /admin/invites/:id` |

@@ -3,6 +3,7 @@ import * as admin from './controllers/admin.controller.js';
 import * as plans from './controllers/plans.controller.js';
 import * as days from './controllers/days.controller.js';
 import * as changes from './controllers/changes.controller.js';
+import * as imports from './controllers/imports.controller.js';
 import * as exercises from './controllers/exercises.controller.js';
 
 /**
@@ -55,6 +56,7 @@ export const routes = [
   { method: 'POST', path: '/breaks', auth: 'user', body: changes.breakSchema, handler: changes.createBreak },
   { method: 'POST', path: '/breaks/:id/end', auth: 'user', params: changes.breakParams, handler: changes.endBreak },
   { method: 'DELETE', path: '/breaks/:id', auth: 'user', params: changes.breakParams, handler: changes.deleteBreak },
+  { method: 'POST', path: '/imports/preview', auth: 'user', body: imports.previewSchema, handler: imports.preview },
   { method: 'GET', path: '/upcoming', auth: 'user', handler: changes.upcoming },
   { method: 'GET', path: '/history', auth: 'user', query: days.historyQuery, handler: days.history },
   { method: 'GET', path: '/stats', auth: 'user', handler: days.stats },

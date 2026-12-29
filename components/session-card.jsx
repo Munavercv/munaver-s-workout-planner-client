@@ -22,7 +22,7 @@ import { ActivityImport } from '@/components/activity-import';
 import { ExerciseSheet } from '@/components/exercise-sheet';
 import { SKIP_REASONS, addDays, formatShortDate, itemSummary } from '@/lib/format';
 import { useDayMutations } from '@/lib/queries';
-import { activityItem, activityStats, resultFields, targetMetrics, withActivity, withActual } from '@/lib/metrics';
+import { activityItem, activityStats, fillRow, resultFields, resultRows, resultsBody, withActual } from '@/lib/metrics';
 import { repeatsSessionName } from '@/lib/session-items';
 import { cn } from '@/lib/utils';
 
@@ -143,24 +143,7 @@ function ResultRow({ item, sessionType, row, onChange }) {
  */
 function CompleteSheet({ open, onOpenChange, session, date, log, onSave, pending }) {
   const done = !!log?.completed;
-  const [rows, setRows] = useState(() => {
-    const ticked = new Set(log?.itemsDone || []);
-    const actuals = new Map((log?.actuals || []).map((a) => [a.item, a]));
-    return Object.fromEntries(
-      session.items.map((item) => {
-        const metrics = targetMetrics(withActual(item, actuals.get(item._id)));
-        return [
-          item._id,
-          {
-            // Editing, or ticked during the workout: keep those ticks. Otherwise assume all done.
-            done: done || ticked.size ? ticked.has(item._id) : true,
-            ...metrics,
-            also: [metrics.durationSec != null && 'min', metrics.distance != null && 'distance'].filter(Boolean),
-          },
-        ];
-      }),
-    );
-  });
+  const [rows, setRows] = useState(() => resultRows(session, log));
   const [activity, setActivity] = useState(log?.activity || null);
   const [filled, setFilled] = useState(null); // { before, after }: the row an import changed
   const target = activityItem(session.items, session.type);
@@ -169,7 +152,7 @@ function CompleteSheet({ open, onOpenChange, session, date, log, onSave, pending
     setActivity(next);
     if (!target) return;
     const row = rows[target._id];
-    const after = { ...withActivity(row, next), done: true, also: ['min', 'distance'] };
+    const after = fillRow(row, next);
     setRows((r) => ({ ...r, [target._id]: after }));
     setFilled({ before: row === filled?.after ? filled.before : row, after });
   };
@@ -182,28 +165,7 @@ function CompleteSheet({ open, onOpenChange, session, date, log, onSave, pending
   const [notes, setNotes] = useState(log?.notes || '');
   const [rating, setRating] = useState(log?.rating || null);
 
-  const save = () => {
-    const doneItems = session.items.filter((i) => rows[i._id].done);
-    onSave({
-      completed: true,
-      itemsDone: doneItems.map((i) => i._id),
-      actuals: doneItems.map((i) => {
-        const r = rows[i._id];
-        return {
-          item: i._id,
-          sets: r.sets,
-          reps: r.reps || '',
-          weight: r.weight || '',
-          durationSec: r.durationSec,
-          distance: r.distance,
-          distanceUnit: r.distanceUnit || 'km',
-        };
-      }),
-      activity,
-      notes,
-      rating,
-    });
-  };
+  const save = () => onSave({ ...resultsBody(session, rows), activity, notes, rating });
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
