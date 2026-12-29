@@ -18,10 +18,11 @@ import { SkipSheet } from '@/components/skip-sheet';
 import { NumInput } from '@/components/num-input';
 import { Sheet, SheetContent } from '@/components/sheet';
 import { SessionTypeBadge } from '@/components/session-type-badge';
+import { ActivityImport } from '@/components/activity-import';
 import { ExerciseSheet } from '@/components/exercise-sheet';
 import { SKIP_REASONS, addDays, formatShortDate, itemSummary } from '@/lib/format';
 import { useDayMutations } from '@/lib/queries';
-import { resultFields, targetMetrics, withActual } from '@/lib/metrics';
+import { activityItem, activityStats, resultFields, targetMetrics, withActivity, withActual } from '@/lib/metrics';
 import { repeatsSessionName } from '@/lib/session-items';
 import { cn } from '@/lib/utils';
 
@@ -63,7 +64,7 @@ function Checkbox({ checked, onClick, label }) {
 /** One item in the results form: done tick + what was actually done, prefilled from the target. */
 function ResultRow({ item, sessionType, row, onChange }) {
   const set = (patch) => onChange({ ...row, ...patch });
-  const fields = resultFields(item, sessionType);
+  const fields = resultFields(item, sessionType, row.also);
   const target = itemSummary(item);
 
   const inputs = {
@@ -140,22 +141,44 @@ function ResultRow({ item, sessionType, row, onChange }) {
  * "Mark session done" form: each item prefilled with today's target (or what was
  * recorded before), editable, plus a rating and notes.
  */
-function CompleteSheet({ open, onOpenChange, session, log, onSave, pending }) {
+function CompleteSheet({ open, onOpenChange, session, date, log, onSave, pending }) {
   const done = !!log?.completed;
   const [rows, setRows] = useState(() => {
     const ticked = new Set(log?.itemsDone || []);
     const actuals = new Map((log?.actuals || []).map((a) => [a.item, a]));
     return Object.fromEntries(
-      session.items.map((item) => [
-        item._id,
-        {
-          // Editing, or ticked during the workout: keep those ticks. Otherwise assume all done.
-          done: done || ticked.size ? ticked.has(item._id) : true,
-          ...targetMetrics(withActual(item, actuals.get(item._id))),
-        },
-      ]),
+      session.items.map((item) => {
+        const metrics = targetMetrics(withActual(item, actuals.get(item._id)));
+        return [
+          item._id,
+          {
+            // Editing, or ticked during the workout: keep those ticks. Otherwise assume all done.
+            done: done || ticked.size ? ticked.has(item._id) : true,
+            ...metrics,
+            also: [metrics.durationSec != null && 'min', metrics.distance != null && 'distance'].filter(Boolean),
+          },
+        ];
+      }),
     );
   });
+  const [activity, setActivity] = useState(log?.activity || null);
+  const [filled, setFilled] = useState(null); // { before, after }: the row an import changed
+  const target = activityItem(session.items, session.type);
+
+  const importActivity = (next) => {
+    setActivity(next);
+    if (!target) return;
+    const row = rows[target._id];
+    const after = { ...withActivity(row, next), done: true, also: ['min', 'distance'] };
+    setRows((r) => ({ ...r, [target._id]: after }));
+    setFilled({ before: row === filled?.after ? filled.before : row, after });
+  };
+  const removeActivity = () => {
+    setActivity(null);
+    // Take the imported numbers back out, unless they were edited since.
+    if (filled && rows[target._id] === filled.after) setRows((r) => ({ ...r, [target._id]: filled.before }));
+    setFilled(null);
+  };
   const [notes, setNotes] = useState(log?.notes || '');
   const [rating, setRating] = useState(log?.rating || null);
 
@@ -176,6 +199,7 @@ function CompleteSheet({ open, onOpenChange, session, log, onSave, pending }) {
           distanceUnit: r.distanceUnit || 'km',
         };
       }),
+      activity,
       notes,
       rating,
     });
@@ -193,6 +217,16 @@ function CompleteSheet({ open, onOpenChange, session, log, onSave, pending }) {
         }
       >
         <div className="space-y-5">
+          <ActivityImport
+            activity={activity}
+            date={date}
+            sessionType={session.type}
+            miles={target?.distanceUnit === 'mi'}
+            note={!target && session.items.length > 0 ? "The items below weren't changed: the file covers the whole session." : null}
+            onImport={importActivity}
+            onChange={setActivity}
+            onRemove={removeActivity}
+          />
           {session.items.length > 0 && (
             <ul className="divide-y">
               {session.items.map((item) => (
@@ -411,6 +445,12 @@ export function SessionCard({ session, exercises = {}, date, today, editable, on
     return <ChangedCard session={session} date={date} editable={editable} onDoAnyway={() => setDoAnyway(true)} />;
   }
 
+  const importedInto = log?.activity && activityItem(session.items, session.type);
+  const stats = done && log?.activity
+    ? activityStats(log.activity, { sessionType: session.type, miles: importedInto?.distanceUnit === 'mi' })
+        // Already shown as that item's result.
+        .filter((s) => !(importedInto && itemsDone.has(importedInto._id) && ['distance', 'time'].includes(s.key)))
+    : [];
   const tickedCount = session.items.filter((i) => itemsDone.has(i._id)).length;
 
   return (
@@ -532,6 +572,17 @@ export function SessionCard({ session, exercises = {}, date, today, editable, on
         </ul>
       )}
 
+      {stats.length > 0 && (
+        <dl className="mx-4 mt-2 flex flex-wrap gap-x-4 gap-y-1 border-t pt-3 text-sm">
+          {stats.map((s) => (
+            <div key={s.key} className="flex gap-1.5">
+              <dt className="text-muted-foreground">{s.label}</dt>
+              <dd className="font-medium tabular-nums">{s.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
       {done && log?.notes && (
         <p className="mx-4 mt-2 rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-line">{log.notes}</p>
       )}
@@ -575,6 +626,7 @@ export function SessionCard({ session, exercises = {}, date, today, editable, on
           open={formOpen}
           onOpenChange={setFormOpen}
           session={session}
+          date={date}
           log={log}
           pending={pending}
           onSave={(body) => {

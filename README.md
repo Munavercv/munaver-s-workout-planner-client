@@ -53,6 +53,16 @@ npm run dev            # http://localhost:3000
 | `/admin` | (admin) Invite codes/links, activate/deactivate/promote/delete users |
 | `/login`, `/register` | Sign in; register with an invite code (`/register?code=XXXX-XXXX` prefills it) |
 
+## Importing from Strava or Komoot
+"Import from file" in the results form and in "Log extra workout" reads a FIT, TCX or GPX file (also `.gz`) and fills in distance and time, plus speed or pace, elevation, calories and heart rate when the file has them. It's free: no API key or paid plan. Files are read in the browser (`lib/activity-file.js`); only the summary numbers are saved, never the route.
+
+| From | How (on the website, not the phone app) |
+|---|---|
+| Strava | Open the activity → ••• → *Export Original* (often FIT, the most complete) or *Export GPX*. For TCX, add `/export_tcx` to the activity's address |
+| Komoot | Open the completed tour → *Download GPX* (its region must be unlocked) |
+
+GPX has no calories, so type them in. Its moving time and elevation are worked out from the track and can differ slightly from what the app shows.
+
 ## API overview
 All routes are under `/api`. Everything except auth/health needs the session cookie (httpOnly JWT), and every query is scoped to the signed-in user (another user's plan returns 404).
 
@@ -60,7 +70,7 @@ All routes are under `/api`. Everything except auth/health needs the session coo
 |---|---|
 | Auth | `POST /auth/register` (invite code) · `POST /auth/login` · `POST /auth/logout` · `GET/PATCH /auth/me` · `POST /auth/me/password` |
 | Plans | `GET/POST /plans` · `GET/PUT/DELETE /plans/:id` · `POST /plans/:id/activate\|deactivate\|duplicate` · `GET /plans/templates` · `POST /plans/templates/:id/copy` |
-| Days | `GET /today` · `GET /days/:date` · `PUT /logs/:date/:sessionId` (tick, items done, actual results per item, notes, rating) |
+| Days | `GET /today` · `GET /days/:date` · `PUT /logs/:date/:sessionId` (tick, items done, actual results per item, imported activity, notes, rating) |
 | One-off changes | `PUT/DELETE /changes/:date/:sessionId` (skip or move one session) · `POST /breaks` · `POST /breaks/:id/end` · `DELETE /breaks/:id` · `POST /logs/:date/extra` · `DELETE /logs/:date/:sessionId` (extras only) · `GET /upcoming` |
 | History | `GET /history?from&to` (per-day status) · `GET /stats` (streaks, completion %) |
 | Library | `GET/POST /exercises` · `GET/PUT/DELETE /exercises/:id` · `POST /exercises/:id/copy` · `GET /media/config` · `POST /media/sign` |

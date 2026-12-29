@@ -24,6 +24,7 @@ function serializeLog(log) {
       distance: a.distance,
       distanceUnit: a.distanceUnit,
     })),
+    activity: log.activity ?? null,
     notes: log.notes,
     rating: log.rating,
   };

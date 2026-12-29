@@ -4,7 +4,7 @@ import { Break } from '../models/Break.js';
 import { SKIP_REASONS, SessionChange } from '../models/SessionChange.js';
 import { WorkoutLog } from '../models/WorkoutLog.js';
 import { HttpError } from '../http/errors.js';
-import { dateStr, objectId } from '../utils/schemas.js';
+import { activitySchema, dateStr, objectId } from '../utils/schemas.js';
 import { addDays, eachDay, todayInTz, weekdayOf } from '../utils/dates.js';
 import { BACKFILL_DAYS, getDay, isFrozen } from '../services/day.js';
 import { loadChanges, occurrencesOn } from '../services/occurrences.js';
@@ -29,7 +29,7 @@ export const breakSchema = z
   });
 
 export const breakParams = z.object({ id: objectId });
-export const extraSchema = sessionSchema;
+export const extraSchema = sessionSchema.extend({ activity: activitySchema.nullable().optional() });
 
 const mine = (req) => ({ user: req.user._id });
 
@@ -162,6 +162,7 @@ export async function createExtra(req, res) {
     completed: true,
     completedAt: new Date(),
     itemsDone: snapshot.items.map((i) => i._id),
+    activity: req.body.activity ?? null,
   });
   res.status(201).json({ day: await getDay(req.user, date) });
 }

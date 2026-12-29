@@ -2,7 +2,7 @@ import { z } from 'zod';
 import mongoose from 'mongoose';
 import { WorkoutLog } from '../models/WorkoutLog.js';
 import { HttpError } from '../http/errors.js';
-import { dateStr } from '../utils/schemas.js';
+import { activitySchema, dateStr } from '../utils/schemas.js';
 import { addDays, todayInTz, weekdayOf } from '../utils/dates.js';
 import { BACKFILL_DAYS, getDay, isFrozen } from '../services/day.js';
 import { getPlanOn, sessionsForWeekday } from '../services/schedule.js';
@@ -33,6 +33,7 @@ export const updateLogSchema = z
     completed: z.boolean(),
     itemsDone: z.array(z.string().refine(mongoose.isValidObjectId)).max(100),
     actuals: z.array(actualSchema).max(100),
+    activity: activitySchema.nullable(), // null removes it
     notes: z.string().trim().max(1000),
     rating: z.number().int().min(1).max(5).nullable(),
   })
@@ -84,7 +85,7 @@ export async function updateLog(req, res) {
     }
   }
 
-  const { completed, itemsDone, actuals, notes, rating } = req.body;
+  const { completed, itemsDone, actuals, activity, notes, rating } = req.body;
   const validItems = new Set((log.snapshot.items || []).map((i) => String(i._id)));
   if (itemsDone !== undefined) {
     log.itemsDone = [...new Set(itemsDone)].filter((id) => validItems.has(id));
@@ -95,6 +96,7 @@ export async function updateLog(req, res) {
     for (const a of actuals) if (validItems.has(a.item)) byItem.set(a.item, a);
     log.actuals = [...byItem.values()];
   }
+  if (activity !== undefined) log.activity = activity;
   if (notes !== undefined) log.notes = notes;
   if (rating !== undefined) log.rating = rating;
   if (completed !== undefined && completed !== log.completed) {

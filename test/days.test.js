@@ -102,6 +102,30 @@ describe('today & logging', () => {
     expect(bad.status).toBe(400);
   });
 
+  it('saves, keeps, replaces and removes an imported activity', async () => {
+    const { agent, today, sessionIdFor } = await setup();
+    const sid = sessionIdFor(today);
+    const activity = {
+      format: 'fit', name: null, sport: 'Running', startedAt: `${today}T06:00:00.000Z`,
+      distanceM: 5230, movingSec: 1890, elapsedSec: 2000, elevationM: 45, calories: 320, avgHr: 150, maxHr: 172, maxSpeed: 4.2,
+    };
+    const res = await tick(agent, today, sid, { completed: true, activity: { ...activity, route: [[1, 2]] } });
+    expect(res.status).toBe(200);
+    const saved = async () => (await agent.get('/api/today')).body.day.sessions[0].log.activity;
+    expect(await saved()).toEqual(activity); // unknown keys dropped
+
+    await tick(agent, today, sid, { rating: 4 });
+    expect(await saved()).toEqual(activity);
+    await tick(agent, today, sid, { activity: { ...activity, calories: 350 } });
+    expect((await saved()).calories).toBe(350);
+
+    for (const bad of [{ calories: -1 }, { avgHr: 900 }, { format: 'json' }, { startedAt: 'yesterday' }]) {
+      expect((await tick(agent, today, sid, { activity: { ...activity, ...bad } })).status).toBe(400);
+    }
+    await tick(agent, today, sid, { activity: null });
+    expect(await saved()).toBeNull();
+  });
+
   it('editing the plan later does not change a logged day (snapshot)', async () => {
     const { agent, plan, today, sessionIdFor } = await setup();
     await tick(agent, today, sessionIdFor(today));
