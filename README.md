@@ -19,6 +19,7 @@ npm run dev            # http://localhost:3000
 | `npm run dev` | Start the dev server (UI + API) |
 | `npm run build` / `npm start` | Production build / serve it |
 | `npm run seed` | Create/promote the admin from `ADMIN_*` env vars (safe to re-run; `RESET_ADMIN_PASSWORD=true` to reset) |
+| `npm run seed:demo` | Fill a demo account with two years of made-up training (local databases only; re-running replaces it) |
 | `npm test` | API tests (Vitest) against a throwaway `planner_test` DB on the Docker Mongo (override with `TEST_MONGODB_URI`; the name must contain "test") |
 | `npm run lint` | ESLint |
 
