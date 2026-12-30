@@ -39,13 +39,14 @@ npm run dev            # http://localhost:3000
 | `app/` | Pages (`(auth)`, `(app)`) and `api/[...path]/route.js`, which hands every `/api/*` request to the API |
 | `components/`, `lib/` | UI components, client hooks and helpers |
 | `server/` | The API: `routes.js` (route table), `http/` (request handling, auth, rate limiting, errors), `controllers/`, `services/`, `models/` (Mongoose), `utils/`, `config/` |
-| `middleware.js` | Redirects pages to `/login` without a session cookie (the API does the real auth check) |
+| `middleware.js` | Without a session cookie, redirects every page except `/` to `/login`; with one, sends `/` to `/today` (the API does the real auth check) |
 | `scripts/seed.js` | Admin seed script |
 | `test/` | API tests; `test/request.js` calls the handler in-process |
 
 ## Screens
 | Route | What it does |
 |---|---|
+| `/` | Landing page for signed-out visitors; signed-in ones go to `/today` |
 | `/today` | Today's sessions from your active plan; tick items, mark the session done (records actual results against the targets), move or skip a session, log an extra workout, watch demos |
 | `/plans`, `/plans/[id]` | Your plans (one active), weekly editor: sessions per day, items with sets/reps/weight/time/distance/rest, drag to reorder, copy a day, templates |
 | `/library` | Exercise demos: YouTube links, uploaded videos (Cloudinary), other links, form cues; admin can share |

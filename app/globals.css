@@ -29,6 +29,58 @@
   }
 }
 
+/* Landing page: headline lines rising from behind a mask, and the endless strip of sports. */
+@theme {
+  --animate-rise: rise 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-marquee: marquee 60s linear infinite;
+  --animate-ride: ride 2.4s ease-in-out infinite;
+  --animate-spotlight: spotlight 10s ease-in-out infinite;
+  @keyframes rise {
+    from { transform: translateY(105%); }
+  }
+  @keyframes marquee {
+    to { transform: translateX(-50%); }
+  }
+  /* A gentle rock, as if pedalling. */
+  @keyframes ride {
+    0%, 100% { transform: rotate(-0.5deg); }
+    50% { transform: translateY(-3px) rotate(0.5deg); }
+  }
+  /* Four cards, each lit for a quarter of the loop. */
+  @keyframes spotlight {
+    0%, 30%, 100% { opacity: 0; }
+    6%, 24% { opacity: 1; }
+  }
+}
+
+/* Landing page: content that slides in on scroll (components/landing/reveal.jsx). */
+[data-reveal] {
+  transition: opacity 700ms ease-out, transform 900ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.reveal-dot {
+  transition: transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-reveal='out'] {
+    opacity: 0;
+    transform: translateY(4rem);
+  }
+  [data-reveal='out'] .reveal-dot {
+    transform: scale(0);
+  }
+}
+/* Panels with a hint of the emerald accent. */
+.landing.dark {
+  --card: oklch(0.185 0.008 165);
+}
+/* It's always dark, so the page edges and scrollbar must be too. */
+html:has(.landing) {
+  color-scheme: dark;
+}
+body:has(.landing) {
+  background: oklch(0.145 0 0);
+}
+
 /* Diagonal stripes, layered over a background colour: "skipped" days. */
 @utility bg-stripes {
   background-image: repeating-linear-gradient(
