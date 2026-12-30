@@ -1,6 +1,6 @@
 /**
  * Fill a demo account with two years of made-up training, for trying out every screen.
- * Local databases only. Re-running replaces the demo account; other accounts aren't touched.
+ * Only for local databases and ones named "…dev" (planner_dev). Re-running replaces the demo account; other accounts aren't touched.
  *
  *   npm run seed:demo        then sign in as demo@example.com / demo12345
  */
@@ -131,6 +131,17 @@ function finish(session, date, ago, { allItems = false } = {}) {
   };
 }
 
+/** Stop before connecting unless the database is local or its name ends in "dev". */
+function checkTarget(uri) {
+  // By hand: `new URL` can't read an address that lists several servers.
+  const [, hosts = '', name = ''] = uri.match(/^mongodb(?:\+srv)?:\/\/(?:[^/]*@)?([^/?]+)(?:\/([^?]*))?/) ?? [];
+  const local = hosts.split(',').every((h) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(h));
+  if (!local && !/(^|[_-])dev$/.test(name)) {
+    throw new Error(`Demo data is only for local or dev databases, not "${name || 'unnamed'}" on ${hosts || 'an unknown server'}`);
+  }
+  console.log(`Using "${name}" on ${local ? 'this computer' : hosts.split(',')[0]}`);
+}
+
 async function removeDemo() {
   const user = await User.findOne({ email: EMAIL });
   if (!user) return;
@@ -142,10 +153,7 @@ async function removeDemo() {
 }
 
 async function seedDemo() {
-  const { hostname } = new URL(getEnv().MONGODB_URI);
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(hostname)) {
-    throw new Error(`Demo data is for local databases only, not ${hostname}`);
-  }
+  checkTarget(getEnv().MONGODB_URI);
   await connectDB();
   await removeDemo();
 
