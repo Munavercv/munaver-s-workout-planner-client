@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { CalendarArrowUp, Check, CircleCheck, CircleSlash, MoreVertical, PencilLine, PlayCircle, Star, Trash2 } from 'lucide-react';
+import { useId, useState } from 'react';
+import { CalendarArrowUp, Check, ChevronDown, CircleCheck, CircleSlash, MoreVertical, PencilLine, PlayCircle, Star, Trash2, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,11 +18,12 @@ import { SkipSheet } from '@/components/skip-sheet';
 import { NumInput } from '@/components/num-input';
 import { Sheet, SheetContent } from '@/components/sheet';
 import { SessionTypeBadge } from '@/components/session-type-badge';
+import { ActivityImport } from '@/components/activity-import';
 import { ExerciseSheet } from '@/components/exercise-sheet';
 import { SKIP_REASONS, addDays, formatShortDate, itemSummary } from '@/lib/format';
 import { useDayMutations } from '@/lib/queries';
-import { resultFields, targetMetrics, withActual } from '@/lib/metrics';
-import { repeatsSessionName } from '@/lib/session-items';
+import { activityItem, activityStats, fillRow, resultFields, resultRows, resultsBody, withActual } from '@/lib/metrics';
+import { repeatsSessionName, resultSummary } from '@/lib/session-items';
 import { cn } from '@/lib/utils';
 
 const small = 'h-9 md:h-10 px-2 text-base md:text-sm';
@@ -63,7 +64,7 @@ function Checkbox({ checked, onClick, label }) {
 /** One item in the results form: done tick + what was actually done, prefilled from the target. */
 function ResultRow({ item, sessionType, row, onChange }) {
   const set = (patch) => onChange({ ...row, ...patch });
-  const fields = resultFields(item, sessionType);
+  const fields = resultFields(item, sessionType, row.also);
   const target = itemSummary(item);
 
   const inputs = {
@@ -140,46 +141,31 @@ function ResultRow({ item, sessionType, row, onChange }) {
  * "Mark session done" form: each item prefilled with today's target (or what was
  * recorded before), editable, plus a rating and notes.
  */
-function CompleteSheet({ open, onOpenChange, session, log, onSave, pending }) {
+function CompleteSheet({ open, onOpenChange, session, date, log, onSave, pending }) {
   const done = !!log?.completed;
-  const [rows, setRows] = useState(() => {
-    const ticked = new Set(log?.itemsDone || []);
-    const actuals = new Map((log?.actuals || []).map((a) => [a.item, a]));
-    return Object.fromEntries(
-      session.items.map((item) => [
-        item._id,
-        {
-          // Editing, or ticked during the workout: keep those ticks. Otherwise assume all done.
-          done: done || ticked.size ? ticked.has(item._id) : true,
-          ...targetMetrics(withActual(item, actuals.get(item._id))),
-        },
-      ]),
-    );
-  });
+  const [rows, setRows] = useState(() => resultRows(session, log));
+  const [activity, setActivity] = useState(log?.activity || null);
+  const [filled, setFilled] = useState(null); // { before, after }: the row an import changed
+  const target = activityItem(session.items, session.type);
+
+  const importActivity = (next) => {
+    setActivity(next);
+    if (!target) return;
+    const row = rows[target._id];
+    const after = fillRow(row, next);
+    setRows((r) => ({ ...r, [target._id]: after }));
+    setFilled({ before: row === filled?.after ? filled.before : row, after });
+  };
+  const removeActivity = () => {
+    setActivity(null);
+    // Take the imported numbers back out, unless they were edited since.
+    if (filled && rows[target._id] === filled.after) setRows((r) => ({ ...r, [target._id]: filled.before }));
+    setFilled(null);
+  };
   const [notes, setNotes] = useState(log?.notes || '');
   const [rating, setRating] = useState(log?.rating || null);
 
-  const save = () => {
-    const doneItems = session.items.filter((i) => rows[i._id].done);
-    onSave({
-      completed: true,
-      itemsDone: doneItems.map((i) => i._id),
-      actuals: doneItems.map((i) => {
-        const r = rows[i._id];
-        return {
-          item: i._id,
-          sets: r.sets,
-          reps: r.reps || '',
-          weight: r.weight || '',
-          durationSec: r.durationSec,
-          distance: r.distance,
-          distanceUnit: r.distanceUnit || 'km',
-        };
-      }),
-      notes,
-      rating,
-    });
-  };
+  const save = () => onSave({ ...resultsBody(session, rows), activity, notes, rating });
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -193,6 +179,16 @@ function CompleteSheet({ open, onOpenChange, session, log, onSave, pending }) {
         }
       >
         <div className="space-y-5">
+          <ActivityImport
+            activity={activity}
+            date={date}
+            sessionType={session.type}
+            miles={target?.distanceUnit === 'mi'}
+            note={!target && session.items.length > 0 ? "The items below weren't changed: the file covers the whole session." : null}
+            onImport={importActivity}
+            onChange={setActivity}
+            onRemove={removeActivity}
+          />
           {session.items.length > 0 && (
             <ul className="divide-y">
               {session.items.map((item) => (
@@ -325,18 +321,18 @@ function SessionMenu({ session, date, today }) {
   );
 }
 
-/** Small stand-in for a session that was skipped or moved away. */
-function ChangedCard({ session, date, editable, onDoAnyway }) {
+/** Slim row for a session that was skipped or moved away. */
+export function ChangedRow({ session, date, editable, onDoAnyway }) {
   const { undoChange } = useDayMutations();
   const { kind, reason, toDate } = session.change;
   const text = kind === 'move' ? `Moved to ${formatShortDate(toDate)}` : `Skipped · ${SKIP_REASONS[reason]}`;
   const Icon = kind === 'move' ? CalendarArrowUp : CircleSlash;
   return (
-    <article className="flex items-center gap-3 self-start rounded-2xl border border-dashed p-4">
+    <article className="flex min-h-14 items-center gap-3 rounded-2xl border border-dashed py-1.5 pr-2 pl-4">
       <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-      <div className="min-w-0 flex-1">
-        <h2 className="truncate font-medium text-muted-foreground">{session.title || session.type}</h2>
-        <p className="text-sm text-muted-foreground">{text}</p>
+      <div className="min-w-0 flex-1 text-muted-foreground sm:flex sm:items-baseline sm:gap-3">
+        <h2 className="truncate font-medium">{session.title || session.type}</h2>
+        <p className="shrink-0 text-sm">{text}</p>
       </div>
       {editable &&
         (kind === 'break' ? (
@@ -357,18 +353,44 @@ function ChangedCard({ session, date, editable, onDoAnyway }) {
   );
 }
 
-/** Delete button for an extra workout (planned sessions have "Undo" instead). */
-function DeleteExtra({ session, date }) {
+/** Menu of a finished session: edit its results, and undo it or delete it if it was an extra. */
+function DoneMenu({ session, date, pending, onEdit, onUndo }) {
   const { removeExtra } = useDayMutations();
-  const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   return (
     <>
-      <Button variant="ghost" className="h-12 px-4 text-muted-foreground" onClick={() => setOpen(true)}>
-        <Trash2 className="size-5" aria-hidden /> Delete
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-10 shrink-0"
+              disabled={pending}
+              aria-label={`Edit or ${session.extra ? 'delete' : 'undo'} ${session.title || session.type}`}
+            />
+          }
+        >
+          <MoreVertical className="size-5" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuItem className="h-11" onClick={onEdit}>
+            <PencilLine /> Edit results
+          </DropdownMenuItem>
+          {session.extra ? (
+            <DropdownMenuItem className="h-11" variant="destructive" onClick={() => setConfirming(true)}>
+              <Trash2 /> Delete
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem className="h-11" onClick={onUndo}>
+              <Undo2 /> Mark as not done
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <ConfirmDialog
-        open={open}
-        onOpenChange={setOpen}
+        open={confirming}
+        onOpenChange={setConfirming}
         title="Delete this extra workout?"
         description="Its results and notes are removed for good."
         pending={removeExtra.isPending}
@@ -383,11 +405,55 @@ function DeleteExtra({ session, date }) {
   );
 }
 
+/** A finished session in one row; tap it for the details. `children`: its menu. */
+function DoneHeader({ session, open, onToggle, controls, children }) {
+  const { title, type, log } = session;
+  const details = [title && title !== type && type, resultSummary(session)].filter(Boolean).join(' · ');
+  return (
+    <div className={cn('flex items-center', children && 'pr-2')}>
+      <h3 className="min-w-0 flex-1">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls={controls}
+          className="flex min-h-14 w-full items-center gap-3 rounded-2xl py-2 pl-4 pr-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        >
+          <CircleCheck className="size-6 shrink-0 animate-in zoom-in-50 text-primary" aria-label="Done" />
+          <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-3">
+            <span className="block truncate font-medium">{title || type}</span>
+            {(details || session.extra) && (
+              <span className="block truncate text-sm font-normal text-muted-foreground">
+                {session.extra && <span className="sm:hidden">Extra{details && ' · '}</span>}
+                {details}
+              </span>
+            )}
+          </span>
+          {log.rating ? (
+            <span className="flex shrink-0 items-center gap-0.5 text-sm font-normal text-primary" aria-label={`Rated ${log.rating} of 5`}>
+              {log.rating}
+              <Star className="size-3.5 fill-current" aria-hidden />
+            </span>
+          ) : null}
+          {session.extra && (
+            <span className="hidden h-6 shrink-0 items-center rounded-full bg-primary/10 px-2 text-xs font-medium text-primary sm:inline-flex">
+              Extra
+            </span>
+          )}
+          <ChevronDown className={cn('size-5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden />
+        </button>
+      </h3>
+      {children}
+    </div>
+  );
+}
+
 /**
  * One session on a given day: items with optional per-item ticks, demo videos,
- * and "Mark session done", which opens the results form.
+ * and "Mark session done", which opens the results form. Once done it's a row that
+ * opens to its results (`defaultOpen`: from the start).
  */
-export function SessionCard({ session, exercises = {}, date, today, editable, onUpdate, pending }) {
+export function SessionCard({ session, exercises = {}, date, today, editable, onUpdate, pending, defaultOpen = false }) {
   const log = session.log;
   const done = !!log?.completed;
   const itemsDone = new Set(log?.itemsDone || []);
@@ -395,7 +461,8 @@ export function SessionCard({ session, exercises = {}, date, today, editable, on
   const [demo, setDemo] = useState(null); // { item, exercise }
   const [formOpen, setFormOpen] = useState(false);
   const [popped, setPopped] = useState(null); // item just ticked
-  const [doAnyway, setDoAnyway] = useState(false); // train during a break
+  const [expanded, setExpanded] = useState(defaultOpen);
+  const bodyId = useId();
 
   const update = (body) => onUpdate({ date, sessionId: session._id, ...body });
 
@@ -407,47 +474,43 @@ export function SessionCard({ session, exercises = {}, date, today, editable, on
     update({ itemsDone: [...next] });
   };
 
-  if (session.change && !doAnyway) {
-    return <ChangedCard session={session} date={date} editable={editable} onDoAnyway={() => setDoAnyway(true)} />;
-  }
-
+  const importedInto = log?.activity && activityItem(session.items, session.type);
+  const stats = done && log?.activity
+    ? activityStats(log.activity, { sessionType: session.type, miles: importedInto?.distanceUnit === 'mi' })
+        // Already shown as that item's result.
+        .filter((s) => !(importedInto && itemsDone.has(importedInto._id) && ['distance', 'time'].includes(s.key)))
+    : [];
+  const origin = session.movedFrom
+    ? `Moved from ${formatShortDate(session.movedFrom)}`
+    : !session.scheduled && !session.extra && 'From an earlier version of your plan';
   const tickedCount = session.items.filter((i) => itemsDone.has(i._id)).length;
 
   return (
     <article
       className={cn(
         'flex flex-col rounded-2xl border bg-card transition-colors',
-        done && 'border-primary/50 bg-primary/[0.03]',
+        done && 'border-primary/30 bg-primary/[0.03]',
       )}
     >
-      <header className="flex items-start justify-between gap-3 p-4 pb-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
+      {done ? (
+        <DoneHeader session={session} open={expanded} onToggle={() => setExpanded((v) => !v)} controls={bodyId}>
+          {editable && (
+            <DoneMenu
+              session={session}
+              date={date}
+              pending={pending}
+              onEdit={() => setFormOpen(true)}
+              onUndo={() => update({ completed: false })}
+            />
+          )}
+        </DoneHeader>
+      ) : (
+        <header className="flex items-start justify-between gap-3 p-4 pb-2">
+          <div className="min-w-0">
             <SessionTypeBadge type={session.type} />
-            {session.extra && (
-              <span className="inline-flex h-6 items-center rounded-full bg-primary/10 px-2 text-xs font-medium text-primary">
-                Extra
-              </span>
-            )}
+            <h2 className="mt-2 text-lg font-semibold leading-tight">{session.title || session.type}</h2>
+            {origin && <p className="mt-1 text-xs text-muted-foreground">{origin}</p>}
           </div>
-          <h2 className="mt-2 text-lg font-semibold leading-tight">{session.title || session.type}</h2>
-          {session.movedFrom && (
-            <p className="mt-1 text-xs text-muted-foreground">Moved from {formatShortDate(session.movedFrom)}</p>
-          )}
-          {!session.scheduled && !session.extra && (
-            <p className="mt-1 text-xs text-muted-foreground">From an earlier version of your plan</p>
-          )}
-        </div>
-        {done ? (
-          <span className="flex shrink-0 items-center gap-1">
-            {log?.rating ? (
-              <span className="text-sm text-primary" aria-label={`Rated ${log.rating} of 5`}>
-                {'★'.repeat(log.rating)}
-              </span>
-            ) : null}
-            <CircleCheck className="size-7 animate-in zoom-in-50 text-primary" aria-label="Done" />
-          </span>
-        ) : (
           <span className="-mt-1.5 -mr-2 flex shrink-0 items-center gap-1">
             {session.items.length > 0 && (
               <span className="text-sm tabular-nums text-muted-foreground">
@@ -458,111 +521,106 @@ export function SessionCard({ session, exercises = {}, date, today, editable, on
               <SessionMenu session={session} date={date} today={today} />
             )}
           </span>
-        )}
-      </header>
+        </header>
+      )}
 
-      {session.notes && <p className="px-4 pb-2 text-sm text-muted-foreground whitespace-pre-line">{session.notes}</p>}
+      <div id={bodyId} className={cn('flex-1 flex-col', done && !expanded ? 'hidden' : 'flex', done && 'pb-3')}>
+        {done && origin && <p className="px-4 pb-2 text-xs text-muted-foreground">{origin}</p>}
 
-      {session.items.length > 0 && (
-        <ul className="divide-y px-2">
-          {session.items.map((item) => {
-            const ticked = itemsDone.has(item._id);
-            const exercise = item.exercise ? exercises[item.exercise] : null;
-            const hasDemo = !!exercise?.media?.length;
-            const target = itemSummary(item);
-            const actual = done && ticked && actuals.has(item._id) ? itemSummary(withActual(item, actuals.get(item._id))) : null;
-            // After completion show what was actually done; keep the target visible when it differs.
-            const summary = actual ?? target;
-            // A run named by its session: show its numbers instead of the same name twice.
-            const numbersOnly = !!summary && repeatsSessionName(session, item);
-            const differs = actual != null && actual !== target;
-            return (
-              <li key={item._id} className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => toggleItem(item._id)}
-                  disabled={!editable}
-                  aria-pressed={ticked}
-                  className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted/60 disabled:hover:bg-transparent"
-                >
-                  <span
-                    className={cn(
-                      'flex size-6 shrink-0 items-center justify-center rounded-md border-2 transition-colors',
-                      ticked ? 'border-primary bg-primary text-primary-foreground' : 'border-input',
-                      ticked && popped === item._id && 'motion-safe:animate-pop',
-                    )}
-                    aria-hidden
-                  >
-                    {ticked && <Check className="size-4" strokeWidth={3} />}
-                  </span>
-                  <span className="min-w-0">
-                    <span
-                      className={cn(
-                        'block font-medium',
-                        ticked && !done && 'text-muted-foreground line-through decoration-1',
-                        done && !ticked && 'text-muted-foreground',
-                      )}
-                    >
-                      {numbersOnly ? summary : item.name}
-                    </span>
-                    {summary && !numbersOnly && (
-                      <span className={cn('block text-sm', differs ? 'font-medium text-foreground' : 'text-muted-foreground')}>
-                        {summary}
-                      </span>
-                    )}
-                    {differs && target && !session.extra && (
-                      <span className="block text-xs text-muted-foreground">target {target}</span>
-                    )}
-                    {item.notes && <span className="block text-xs text-muted-foreground/80">{item.notes}</span>}
-                  </span>
-                </button>
-                {(hasDemo || exercise?.cues) && (
+        {session.notes && <p className="px-4 pb-2 text-sm text-muted-foreground whitespace-pre-line">{session.notes}</p>}
+
+        {session.items.length > 0 && (
+          <ul className="divide-y px-2">
+            {session.items.map((item) => {
+              const ticked = itemsDone.has(item._id);
+              const exercise = item.exercise ? exercises[item.exercise] : null;
+              const hasDemo = !!exercise?.media?.length;
+              const target = itemSummary(item);
+              const actual = done && ticked && actuals.has(item._id) ? itemSummary(withActual(item, actuals.get(item._id))) : null;
+              // After completion show what was actually done; keep the target visible when it differs.
+              const summary = actual ?? target;
+              // A run named by its session: show its numbers instead of the same name twice.
+              const numbersOnly = !!summary && repeatsSessionName(session, item);
+              const differs = actual != null && actual !== target;
+              return (
+                <li key={item._id} className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => setDemo({ item, exercise })}
-                    aria-label={`Show how to do ${item.name}`}
-                    className="flex size-12 shrink-0 items-center justify-center rounded-full text-primary hover:bg-primary/10"
+                    onClick={() => toggleItem(item._id)}
+                    disabled={!editable}
+                    aria-pressed={ticked}
+                    className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted/60 disabled:hover:bg-transparent"
                   >
-                    <PlayCircle className="size-6" aria-hidden />
+                    <span
+                      className={cn(
+                        'flex size-6 shrink-0 items-center justify-center rounded-md border-2 transition-colors',
+                        ticked ? 'border-primary bg-primary text-primary-foreground' : 'border-input',
+                        ticked && popped === item._id && 'motion-safe:animate-pop',
+                      )}
+                      aria-hidden
+                    >
+                      {ticked && <Check className="size-4" strokeWidth={3} />}
+                    </span>
+                    <span className="min-w-0">
+                      <span
+                        className={cn(
+                          'block font-medium',
+                          ticked && !done && 'text-muted-foreground line-through decoration-1',
+                          done && !ticked && 'text-muted-foreground',
+                        )}
+                      >
+                        {numbersOnly ? summary : item.name}
+                      </span>
+                      {summary && !numbersOnly && (
+                        <span className={cn('block text-sm', differs ? 'font-medium text-foreground' : 'text-muted-foreground')}>
+                          {summary}
+                        </span>
+                      )}
+                      {differs && target && !session.extra && (
+                        <span className="block text-xs text-muted-foreground">target {target}</span>
+                      )}
+                      {item.notes && <span className="block text-xs text-muted-foreground/80">{item.notes}</span>}
+                    </span>
                   </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                  {(hasDemo || exercise?.cues) && (
+                    <button
+                      type="button"
+                      onClick={() => setDemo({ item, exercise })}
+                      aria-label={`Show how to do ${item.name}`}
+                      className="flex size-12 shrink-0 items-center justify-center rounded-full text-primary hover:bg-primary/10"
+                    >
+                      <PlayCircle className="size-6" aria-hidden />
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
 
-      {done && log?.notes && (
-        <p className="mx-4 mt-2 rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-line">{log.notes}</p>
-      )}
+        {stats.length > 0 && (
+          <dl className="mx-4 mt-2 flex flex-wrap gap-x-4 gap-y-1 border-t pt-3 text-sm">
+            {stats.map((s) => (
+              <div key={s.key} className="flex gap-1.5">
+                <dt className="text-muted-foreground">{s.label}</dt>
+                <dd className="font-medium tabular-nums">{s.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
 
-      {editable && (
-        <footer className="mt-auto p-4 pt-3">
-          {done ? (
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-              <Button variant="outline" onClick={() => setFormOpen(true)} disabled={pending} className="h-12 text-base">
-                <PencilLine className="size-5" aria-hidden /> Edit results
-              </Button>
-              {session.extra ? (
-                <DeleteExtra session={session} date={date} />
-              ) : (
-                <Button
-                  variant="ghost"
-                  onClick={() => update({ completed: false })}
-                  disabled={pending}
-                  className="h-12 px-4 text-muted-foreground"
-                >
-                  Undo
-                </Button>
-              )}
-            </div>
-          ) : (
+        {done && log?.notes && (
+          <p className="mx-4 mt-2 rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-line">{log.notes}</p>
+        )}
+
+        {editable && !done && (
+          <footer className="mt-auto p-4 pt-3">
             <Button onClick={() => setFormOpen(true)} disabled={pending} className="h-12 w-full text-base">
               <Check className="size-5" aria-hidden /> Mark session done
             </Button>
-          )}
-        </footer>
-      )}
+          </footer>
+        )}
+      </div>
 
       <ExerciseSheet
         open={!!demo}
@@ -575,6 +633,7 @@ export function SessionCard({ session, exercises = {}, date, today, editable, on
           open={formOpen}
           onOpenChange={setFormOpen}
           session={session}
+          date={date}
           log={log}
           pending={pending}
           onSave={(body) => {

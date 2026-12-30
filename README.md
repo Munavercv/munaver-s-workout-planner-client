@@ -19,6 +19,7 @@ npm run dev            # http://localhost:3000
 | `npm run dev` | Start the dev server (UI + API) |
 | `npm run build` / `npm start` | Production build / serve it |
 | `npm run seed` | Create/promote the admin from `ADMIN_*` env vars (safe to re-run; `RESET_ADMIN_PASSWORD=true` to reset) |
+| `npm run seed:demo` | Fill a demo account with two years of made-up training (local databases, or ones named `…dev`; re-running replaces it) |
 | `npm test` | API tests (Vitest) against a throwaway `planner_test` DB on the Docker Mongo (override with `TEST_MONGODB_URI`; the name must contain "test") |
 | `npm run lint` | ESLint |
 
@@ -38,20 +39,37 @@ npm run dev            # http://localhost:3000
 | `app/` | Pages (`(auth)`, `(app)`) and `api/[...path]/route.js`, which hands every `/api/*` request to the API |
 | `components/`, `lib/` | UI components, client hooks and helpers |
 | `server/` | The API: `routes.js` (route table), `http/` (request handling, auth, rate limiting, errors), `controllers/`, `services/`, `models/` (Mongoose), `utils/`, `config/` |
-| `middleware.js` | Redirects pages to `/login` without a session cookie (the API does the real auth check) |
+| `middleware.js` | Without a session cookie, redirects every page except `/` to `/login`; with one, sends `/` to `/today` (the API does the real auth check) |
 | `scripts/seed.js` | Admin seed script |
 | `test/` | API tests; `test/request.js` calls the handler in-process |
 
 ## Screens
 | Route | What it does |
 |---|---|
+| `/` | Landing page for signed-out visitors; signed-in ones go to `/today` |
 | `/today` | Today's sessions from your active plan; tick items, mark the session done (records actual results against the targets), move or skip a session, log an extra workout, watch demos |
 | `/plans`, `/plans/[id]` | Your plans (one active), weekly editor: sessions per day, items with sets/reps/weight/time/distance/rest, drag to reorder, copy a day, templates |
 | `/library` | Exercise demos: YouTube links, uploaded videos (Cloudinary), other links, form cues; admin can share |
 | `/history` | Streak and completion stats, month calendar, 12-week heatmap; tap a day to see or back-fill it |
+| `/calendar` | Training totals for a week, month or year against the one before: workouts, time, distance, elevation, calories; filter by sport and planned/extra; calendar, chart and breakdown by sport |
 | `/settings` | Name, timezone, custom session types, password, theme, sign out |
 | `/admin` | (admin) Invite codes/links, activate/deactivate/promote/delete users |
 | `/login`, `/register` | Sign in; register with an invite code (`/register?code=XXXX-XXXX` prefills it) |
+
+## Importing from Strava or Komoot
+"Import from file" in the results form and in "Log extra workout" reads a FIT, TCX or GPX file (also `.gz`) and fills in distance and time, plus speed or pace, elevation, calories and heart rate when the file has them. It's free: no API key or paid plan. Files are read in the browser (`lib/activity-file.js`); only the summary numbers are saved, never the route.
+
+| From | How (on the website, not the phone app) |
+|---|---|
+| Strava | Open the activity → ••• → *Export Original* (often FIT, the most complete) or *Export GPX*. For TCX, add `/export_tcx` to the activity's address |
+| Komoot | Open the completed tour → *Download GPX* (its region must be unlocked) |
+
+**Many at once:** History → "Import past activities" takes several files, or the ZIP from Strava's account download (Strava website → Settings → My Account → *Download or Delete Your Account* → request your archive; you don't have to delete anything). You check a list before anything is saved:
+- An activity goes to that day's unfinished session of the same sport, otherwise it becomes an extra workout. You can change either.
+- Activities you already imported are skipped, so importing the same files again is safe.
+- Like logging by hand, it goes back one year. Days before tracking started only get extra workouts, so they can't create missed days.
+
+GPX has no calories, so type them in. Its moving time and elevation are worked out from the track and can differ slightly from what the app shows.
 
 ## API overview
 All routes are under `/api`. Everything except auth/health needs the session cookie (httpOnly JWT), and every query is scoped to the signed-in user (another user's plan returns 404).
@@ -60,9 +78,9 @@ All routes are under `/api`. Everything except auth/health needs the session coo
 |---|---|
 | Auth | `POST /auth/register` (invite code) · `POST /auth/login` · `POST /auth/logout` · `GET/PATCH /auth/me` · `POST /auth/me/password` |
 | Plans | `GET/POST /plans` · `GET/PUT/DELETE /plans/:id` · `POST /plans/:id/activate\|deactivate\|duplicate` · `GET /plans/templates` · `POST /plans/templates/:id/copy` |
-| Days | `GET /today` · `GET /days/:date` · `PUT /logs/:date/:sessionId` (tick, items done, actual results per item, notes, rating) |
-| One-off changes | `PUT/DELETE /changes/:date/:sessionId` (skip or move one session) · `POST /breaks` · `POST /breaks/:id/end` · `DELETE /breaks/:id` · `POST /logs/:date/extra` · `DELETE /logs/:date/:sessionId` (extras only) · `GET /upcoming` |
-| History | `GET /history?from&to` (per-day status) · `GET /stats` (streaks, completion %) |
+| Days | `GET /today` · `GET /days/:date` · `PUT /logs/:date/:sessionId` (tick, items done, actual results per item, imported activity, notes, rating) |
+| One-off changes | `PUT/DELETE /changes/:date/:sessionId` (skip or move one session) · `POST /breaks` · `POST /breaks/:id/end` · `DELETE /breaks/:id` · `POST /logs/:date/extra` · `DELETE /logs/:date/:sessionId` (extras only) · `GET /upcoming` · `POST /imports/preview` (suggests where each imported activity goes; saves nothing) |
+| History | `GET /history?from&to` (per-day status) · `GET /stats` (streaks, completion %) · `GET /analytics?from&to` (finished workouts as numbers; the Calendar page adds them up) |
 | Library | `GET/POST /exercises` · `GET/PUT/DELETE /exercises/:id` · `POST /exercises/:id/copy` · `GET /media/config` · `POST /media/sign` |
 | Admin | `GET /admin/users` · `PATCH/DELETE /admin/users/:id` · `GET/POST /admin/invites` · `DELETE /admin/invites/:id` |
 
@@ -71,6 +89,7 @@ Key rules:
 - **Logs snapshot the session**, so editing or switching plans never rewrites history.
 - **Past days keep their schedule**: when the active plan is edited, switched, deactivated or deleted, the outgoing week is saved (`PastSchedule`). Days before the change are judged, shown and back-filled against what was planned then; the change counts from today.
 - **Skips, moves and breaks** change one date, never the weekly plan. Skipped sessions are left out of streaks and completion %; a moved session counts on its new day (up to 7 days ahead).
+- **Calendar totals** use the imported activity's numbers, or else the recorded results (× sets); plan targets never count. Elevation and calories only come from imports.
 - **Extra workouts** count as workouts and make a rest day "done", but don't make up for a missed planned session or change completion %.
 - **Streaks**: rest days, skipped days and an unfinished today never break a streak; days before your first plan was activated count as "untracked", not missed.
 - **XP and levels**: every finished workout, planned or extra, is 100 XP; going from level L to L+1 takes L+1 workouts. Nothing is stored: it's worked out from the logs (`lib/game.js`), so undoing a workout takes its XP back.

@@ -1,15 +1,15 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { CalendarRange, ChevronLeft, ChevronRight, Dumbbell, Target, Trophy } from 'lucide-react';
+import { CalendarRange, ChevronLeft, ChevronRight, Dumbbell, FileUp, Target, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { BulkImportSheet } from '@/components/bulk-import-sheet';
 import { ProgressStrip } from '@/components/progress-strip';
 import { TopBar } from '@/components/top-bar';
 import { Container } from '@/components/container';
-import { Sheet, SheetContent } from '@/components/sheet';
-import { DaySessions, DaySessionsSkeleton } from '@/components/day-sessions';
-import { keys, useDay, useHistory, useStats } from '@/lib/queries';
+import { DaySheet } from '@/components/day-sheet';
+import { useHistory, useStats } from '@/lib/queries';
 import {
   WEEKDAYS_SHORT,
   WEEK_ORDER,
@@ -223,25 +223,9 @@ function Heatmap({ onPick }) {
   );
 }
 
-function DaySheet({ date, onOpenChange }) {
-  const { data: day, isLoading } = useDay(date);
-  return (
-    <Sheet open={!!date} onOpenChange={onOpenChange}>
-      {date && (
-        <SheetContent
-          title={formatLongDate(date)}
-          description={day?.editable && !day?.isToday ? 'Forgot to tick? You can still log it.' : undefined}
-          size="lg"
-        >
-          {isLoading || !day ? <DaySessionsSkeleton /> : <DaySessions day={day} queryKey={keys.day(date)} compact />}
-        </SheetContent>
-      )}
-    </Sheet>
-  );
-}
-
 export function HistoryView() {
   const [picked, setPicked] = useState(null);
+  const [importing, setImporting] = useState(false);
   return (
     <>
       <TopBar title="History" subtitle="Your consistency" size="wide" />
@@ -252,7 +236,11 @@ export function HistoryView() {
           <MonthCalendar onPick={setPicked} />
           <Heatmap onPick={setPicked} />
         </div>
+        <Button variant="outline" className="h-12 w-full text-base" onClick={() => setImporting(true)}>
+          <FileUp className="size-5" aria-hidden /> Import past activities
+        </Button>
       </Container>
+      {importing && <BulkImportSheet onClose={() => setImporting(false)} />}
       <DaySheet date={picked} onOpenChange={(o) => !o && setPicked(null)} />
     </>
   );

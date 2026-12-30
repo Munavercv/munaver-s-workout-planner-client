@@ -16,6 +16,26 @@ const actualSchema = new mongoose.Schema(
   { _id: false },
 );
 
+/** Summary of an imported Strava/Komoot file. The route itself is never sent to the server. */
+const num = { type: Number, min: 0, default: null };
+const activitySchema = new mongoose.Schema(
+  {
+    format: { type: String, enum: ['fit', 'tcx', 'gpx'], required: true },
+    name: { type: String, trim: true, maxlength: 100, default: null },
+    sport: { type: String, trim: true, maxlength: 40, default: null },
+    startedAt: { type: Date, default: null },
+    distanceM: num,
+    movingSec: num,
+    elapsedSec: num,
+    elevationM: num,
+    calories: num,
+    avgHr: num,
+    maxHr: num,
+    maxSpeed: num, // m/s
+  },
+  { _id: false },
+);
+
 /**
  * A user's record for one session on one calendar day.
  * `snapshot` freezes the session as it was, so editing the plan later never rewrites history.
@@ -32,6 +52,7 @@ const workoutLogSchema = new mongoose.Schema(
     completedAt: { type: Date, default: null },
     itemsDone: { type: [ObjectId], default: [] },
     actuals: { type: [actualSchema], default: [] }, // results per item, when recorded
+    activity: { type: activitySchema, default: null }, // imported from a file
     notes: { type: String, trim: true, maxlength: 1000, default: '' },
     rating: { type: Number, min: 1, max: 5, default: null },
   },

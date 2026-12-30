@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { CalendarCheck, Coffee, ListChecks, Palmtree } from 'lucide-react';
 import { toast } from 'sonner';
@@ -7,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCelebrate } from '@/components/celebration';
 import { EmptyState } from '@/components/empty-state';
-import { SessionCard } from '@/components/session-card';
+import { ChangedRow, SessionCard } from '@/components/session-card';
 import { RestDay } from '@/components/rest-day';
 import { LogExtraButton } from '@/components/extra-workout-sheet';
 import { TodayOverview } from '@/components/weekly-chart';
@@ -62,7 +63,7 @@ function BreakBanner({ day }) {
   );
 }
 
-/** A day's sessions (Today screen and History day sheet), plus any break and extra workouts. */
+/** A day's sessions (Today screen, and the day sheet in Calendar and History), plus any break and extra workouts. */
 export function DaySessions(props) {
   const { day, compact } = props;
   // A rest day has its own full view, with the same kind of cards.
@@ -80,6 +81,7 @@ export function DaySessions(props) {
 function SessionList({ day, queryKey, compact = false }) {
   const updateLog = useUpdateLog(queryKey);
   const celebrate = useCelebrate();
+  const [doAnyway, setDoAnyway] = useState([]); // sessions to train during a break
   // A promise rather than mutate callbacks: those are dropped if another tick follows quickly.
   const update = async (session, vars) => {
     const finished = vars.completed && !session.log?.completed;
@@ -119,8 +121,26 @@ function SessionList({ day, queryKey, compact = false }) {
     );
   }
 
-  const toDo = day.sessions.filter((s) => !s.change); // not skipped or moved away
-  const allDone = toDo.length > 0 && toDo.every((s) => s.log?.completed);
+  const done = day.sessions.filter((s) => s.log?.completed);
+  const open = day.sessions.filter((s) => !s.log?.completed);
+  const isChanged = (s) => s.change && !doAnyway.includes(s._id); // skipped or moved away
+  const changed = open.filter(isChanged);
+  const toDo = open.filter((s) => !isChanged(s));
+  const allDone = done.length > 0 && toDo.length === 0;
+
+  const card = (s) => (
+    <SessionCard
+      key={s._id}
+      session={s}
+      exercises={day.exercises}
+      date={day.date}
+      today={day.today}
+      editable={day.editable}
+      pending={updateLog.isPending && updateLog.variables?.sessionId === s._id}
+      onUpdate={(vars) => update(s, vars)}
+      defaultOpen={day.sessions.length === 1}
+    />
+  );
 
   return (
     <div className="space-y-4">
@@ -129,20 +149,31 @@ function SessionList({ day, queryKey, compact = false }) {
           All done for today. See you tomorrow!
         </p>
       )}
-      <div className={cn('grid grid-cols-1 gap-4', !compact && day.sessions.length > 1 && 'lg:grid-cols-2')}>
-        {day.sessions.map((s) => (
-          <SessionCard
-            key={s._id}
-            session={s}
-            exercises={day.exercises}
-            date={day.date}
-            today={day.today}
-            editable={day.editable}
-            pending={updateLog.isPending && updateLog.variables?.sessionId === s._id}
-            onUpdate={(vars) => update(s, vars)}
-          />
-        ))}
-      </div>
+      {toDo.length > 0 && (
+        // An odd one out fills its row.
+        <div className={cn('grid grid-cols-1 gap-4', !compact && 'lg:grid-cols-2 lg:[&>*:last-child:nth-child(odd)]:col-span-2')}>
+          {toDo.map(card)}
+        </div>
+      )}
+      {changed.length > 0 && (
+        <div className="space-y-2">
+          {changed.map((s) => (
+            <ChangedRow
+              key={s._id}
+              session={s}
+              date={day.date}
+              editable={day.editable}
+              onDoAnyway={() => setDoAnyway((ids) => [...ids, s._id])}
+            />
+          ))}
+        </div>
+      )}
+      {done.length > 0 && (
+        <section className="space-y-2" aria-label="Done">
+          <h2 className="text-sm font-medium text-muted-foreground">Done · {done.length}</h2>
+          {done.map(card)}
+        </section>
+      )}
     </div>
   );
 }

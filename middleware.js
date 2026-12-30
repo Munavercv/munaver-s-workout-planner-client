@@ -11,11 +11,13 @@ const PUBLIC_PATHS = ['/login', '/register'];
 export function middleware(req) {
   const { pathname, search } = req.nextUrl;
   const hasSession = req.cookies.has(AUTH_COOKIE);
-  const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  // The landing page. Matched exactly: every path starts with "/".
+  const isLanding = pathname === '/';
+  const isPublic = isLanding || PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   if (!hasSession && !isPublic) {
     const url = new URL('/login', req.url);
-    if (pathname !== '/') url.searchParams.set('next', pathname + search);
+    url.searchParams.set('next', pathname + search);
     return NextResponse.redirect(url);
   }
   if (hasSession && isPublic) {

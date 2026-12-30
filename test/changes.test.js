@@ -278,6 +278,16 @@ describe('extra workouts', () => {
     expect((await t.agent.delete(url)).body.day.sessions).toHaveLength(1);
   });
 
+  it('can come with an imported activity', async () => {
+    const t = await setup();
+    const activity = { format: 'gpx', sport: 'Cycling', distanceM: 15000, movingSec: 1800, calories: null };
+    const res = await t.extra(today(), { type: 'Cycling', activity });
+    const extra = res.body.day.sessions.find((s) => s.extra);
+    expect(extra.log.activity).toMatchObject(activity);
+    expect(extra.activity).toBeUndefined(); // on the log, not in the session
+    expect((await t.extra(today(), { type: 'Cycling', activity: { format: 'gpx', distanceM: -1 } })).status).toBe(400);
+  });
+
   it('validates the day and the session', async () => {
     const t = await setup();
     expect((await t.extra(ahead(1))).status).toBe(400);
