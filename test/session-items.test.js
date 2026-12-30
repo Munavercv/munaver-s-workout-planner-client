@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hasUnnamedItem, isSingleActivity, itemsToSave, repeatsSessionName, toEditable } from '../lib/session-items.js';
+import { hasUnnamedItem, isSingleActivity, itemsToSave, repeatsSessionName, toEditable, resultSummary } from '../lib/session-items.js';
 
 const item = (over) => ({ _id: 'a', name: '', sets: null, reps: '', weight: '', durationSec: null, distance: null, restSec: null, notes: '', exercise: null, ...over });
 const run = (over) => ({ type: 'Running', title: 'Morning 5K', items: [item({ distance: 5 })], ...over });
@@ -41,5 +41,22 @@ describe('session item names', () => {
   it('drops empty rows', () => {
     expect(itemsToSave(run({ items: [item()] }))).toEqual([]);
     expect(itemsToSave(run({ items: [item({ name: 'Morning 5K', distance: 5 }), item({ _id: 'b' })] }))).toHaveLength(1);
+  });
+});
+
+describe('result summary', () => {
+  const run = { _id: 'a', name: 'Run', distance: 5, distanceUnit: 'km', restSec: 60 };
+  const log = (itemsDone, actuals = []) => ({ itemsDone, actuals });
+
+  it('shows a single item by its result, without the rest target', () => {
+    expect(resultSummary({ items: [run], log: log(['a']) })).toBe('5 km');
+    const actual = { item: 'a', durationSec: 1740, distance: 5.2, distanceUnit: 'km' };
+    expect(resultSummary({ items: [run], log: log(['a'], [actual]) })).toBe('29 min · 5.2 km');
+  });
+
+  it('counts the items otherwise', () => {
+    expect(resultSummary({ items: [run, { _id: 'b', name: 'Squat' }], log: log(['b']) })).toBe('1 of 2 done');
+    expect(resultSummary({ items: [run], log: log([]) })).toBe('0 of 1 done');
+    expect(resultSummary({ items: [], log: log([]) })).toBe('');
   });
 });
